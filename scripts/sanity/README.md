@@ -450,11 +450,17 @@ the factory-reset `wipe` is disabled in tests, so they never touch a real app or
   fail until this is fixed or the guide is corrected; the failure message says so.
 * **`execution-pics-export`** passes on the documented 404 "No PICS were used"; the export path itself is then **not
   exercised** (the step detail says so).
-* **TC-DD-1.1 errors on this TH with `'Settings' object has no attribute 'ENABLE_CONTAINER_LOGS'`** right after the QR code
-  is entered (the harness answers with the DUT's real code). On `release/v2.16-beta3+winter2026` that setting exists
-  (`config.py`) and `container_manager.py` reads it; commit `fed8dd8` (#414) removed both on the v2.17 work. The error
-  means the running backend has the reader without the setting, i.e. mixed v2.16 / v2.17 code or a stale image. Check
-  the deployment (`th-cli --version`, the backend image, the checkout) before blaming the test.
+* **TC-DD-1.1 errors with `'Settings' object has no attribute 'ENABLE_CONTAINER_LOGS'`** right after the QR code is entered
+  (the harness answers with the DUT's real code; the same error appears when the test is run from the UI). Root cause,
+  verified in the sources: the onboarding payload suite lives in the `python_tests` submodule (`matter-test-scripts`), and
+  its latest commit still does `return settings.ENABLE_CONTAINER_LOGS`
+  (`onboarding_payload_test_suite/onboarding_script_support.py`, `_container_logs_enabled`). The backend removed that setting
+  in commit `fed8dd8` (2026-11-17, #414), so any backend from that commit on fails here; the submodule was not updated.
+  The SHA the TH reported (`4606147-local`) is a backend commit on a v2.17 work branch, yet the TH labels itself
+  `v2.16-beta3+winter2026`: the compose file bind-mounts `./backend` into the container, so the running code is whatever is
+  checked out on the host. Every call site of `_container_logs_enabled()` in that file is affected (the SDK container is
+  started through it); I did not check which of the four onboarding tests reach it. Fix belongs in `matter-test-scripts`
+  (for example `getattr(settings, "ENABLE_CONTAINER_LOGS", False)`, or `False` once older backends no longer matter).
 * **Choosing the Mandatories test.** Any of the suite's tests can represent it, but they judge the DUT differently.
   `TC_IDM_10_2` (conformance) fails on `chip-all-clusters-app` with "Problems with conformance": it runs correctly and the
   all-clusters app is not meant to be conformant. `TC_IDM_10_5` (device types, extra clusters fail by default) is likely to
