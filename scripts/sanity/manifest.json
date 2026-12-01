@@ -10,6 +10,12 @@
       "args": [],
       "ready_marker": "mDNS service published: _matterc._udp",
       "ready_timeout_s": 60
+    },
+    "terms-and-conditions": {
+      "binary": "chip-terms-and-conditions-app",
+      "args": ["--tc-min-required-version", "1", "--tc-required-acknowledgements", "1", "--custom-flow", "2", "--capabilities", "6"],
+      "ready_marker": "SetupQRCode: \\[MT:",
+      "ready_timeout_s": 60
     }
   },
   "suites": [
@@ -20,8 +26,9 @@
      "text_answers": [{"match": "QR code payload", "value": "@dut_qr"}, {"match": "12-bit discriminator", "value": "@qr_disc"}]},
     {"id": "python-auto-commissioning", "suite": "Python Testing Suite - Auto commissioning", "test": "TC_ACE_1_3", "dut": "all-clusters", "dut_start": "fresh", "expect": "pass"},
     {"id": "python-mandatories", "suite": "Python Testing Suite - Mandatories", "test": "TC_IDM_12_1", "dut": "all-clusters", "dut_start": "fresh", "expect": "pass"},
-    {"id": "python-no-auto-commissioning", "suite": "Python Testing Suite - No auto commissioning", "test": "TC_CGEN_2_5", "dut": "all-clusters", "dut_start": "fresh", "expect": "pass",
-     "test_args": ["--int-arg", "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900", "--int-arg", "PIXIT.CGEN.RequiredTCAcknowledgements:1", "--int-arg", "PIXIT.CGEN.TCRevision:1"]},
+    {"id": "python-no-auto-commissioning", "suite": "Python Testing Suite - No auto commissioning", "test": "TC_CGEN_2_5", "dut": "terms-and-conditions", "dut_start": "fresh", "expect": "pass",
+     "test_args": ["--int-arg", "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900", "--int-arg", "PIXIT.CGEN.RequiredTCAcknowledgements:1", "--int-arg", "PIXIT.CGEN.TCRevision:1", "--qr-code", "MT:-24J08M.00KA0648G00", "--in-test-commissioning-method", "on-network"],
+     "pics_folder": "pics/tc-cgen-2-5"},
     {"id": "python-old-format", "suite": "Python Testing Suite - Old script format", "test": "TC_ACE_1_2", "dut": "all-clusters", "dut_start": "fresh", "expect": "pass"},
     {"id": "python-old-format-reuse-credentials", "suite": "Python Testing Suite - Old script format", "test": "TC_ACE_1_2", "dut": "all-clusters", "dut_start": "reuse", "expect": "pass",
      "depends_on": "python-old-format",
@@ -59,8 +66,9 @@
     {"id": "python-no-auto-commissioning", "kind": "python",
      "src": "{th_root}/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing/scripts/sdk/TC_CGEN_2_5.py",
      "dest_dir": "{th_root}/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing/scripts/custom",
-     "test": "TC_CGEN_2_5", "expect_suite": "Python Testing Suite - No auto commissioning-custom", "dut": "all-clusters",
-     "test_args": ["--int-arg", "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900", "--int-arg", "PIXIT.CGEN.RequiredTCAcknowledgements:1", "--int-arg", "PIXIT.CGEN.TCRevision:1"]},
+     "test": "TC_CGEN_2_5", "expect_suite": "Python Testing Suite - No auto commissioning-custom", "dut": "terms-and-conditions",
+     "test_args": ["--int-arg", "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900", "--int-arg", "PIXIT.CGEN.RequiredTCAcknowledgements:1", "--int-arg", "PIXIT.CGEN.TCRevision:1", "--qr-code", "MT:-24J08M.00KA0648G00", "--in-test-commissioning-method", "on-network"],
+     "pics_folder": "pics/tc-cgen-2-5"},
     {"id": "python-old-format", "kind": "python",
      "src": "{th_root}/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing/scripts/sdk/TC_ACE_1_2.py",
      "dest_dir": "{th_root}/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing/scripts/custom",

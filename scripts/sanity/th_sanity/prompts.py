@@ -23,16 +23,26 @@ TEXT_PROMPT = re.compile(r"Enter value(?: \[default: [^\]]*\])?: $")  # printed 
 BASE38 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."
 
 
-def qr_discriminator(qr: str) -> int:
-    """12-bit discriminator inside a Matter QR payload (MT:...). Bit layout per the Matter spec:
-    version 3, vendor 16, product 16, flow 2, rendezvous 8, discriminator 12, passcode 27 (LSB first)."""
+def decode_qr(qr: str) -> dict:
+    """Fields of a Matter QR payload (MT:...). Bit layout per the Matter spec, least significant bits first:
+    version 3, vendor 16, product 16, commissioning flow 2, rendezvous capabilities 8, discriminator 12, passcode 27."""
     body, raw, i = qr[3:], bytearray(), 0
     while i < len(body):
         chunk = body[i:i + 5]
         i += len(chunk)
         value = sum(BASE38.index(c) * 38 ** k for k, c in enumerate(chunk))
         raw += value.to_bytes({5: 3, 4: 2, 2: 1}[len(chunk)], "little")
-    return (int.from_bytes(raw, "little") >> (3 + 16 + 16 + 2 + 8)) & 0xFFF
+    bits, fields = int.from_bytes(raw, "little"), {}
+    for name, width in (("version", 3), ("vendor", 16), ("product", 16), ("flow", 2), ("rendezvous", 8),
+                        ("discriminator", 12), ("passcode", 27)):
+        fields[name] = bits & ((1 << width) - 1)
+        bits >>= width
+    return fields
+
+
+def qr_discriminator(qr: str) -> int:
+    """12-bit discriminator inside a Matter QR payload."""
+    return decode_qr(qr)["discriminator"]
 
 
 def answer_for(block: str, rules: List[dict]) -> Optional[str]:

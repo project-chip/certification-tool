@@ -48,6 +48,17 @@ class AnswerFor(unittest.TestCase):
         self.assertIsNone(answer_for("Something new\n  1: ALPHA\nPlease enter", DEFAULTS))
 
 
+class DecodeQr(unittest.TestCase):
+    def test_a_custom_flow_payload_differs_from_a_standard_one(self):
+        from th_sanity.prompts import decode_qr
+        custom = decode_qr("MT:-24J08M.00KA0648G00")   # test plan sheet, app started with --custom-flow 2 --capabilities 6
+        standard = decode_qr("MT:-24J0AFN00KA0648G00")  # a standard payload
+        self.assertEqual((custom["flow"], custom["rendezvous"]), (2, 6))
+        self.assertEqual((standard["flow"], standard["rendezvous"]), (0, 4))
+        for f in (custom, standard):
+            self.assertEqual((f["discriminator"], f["passcode"], f["vendor"], f["product"]), (0xF00, 20202021, 0xFFF1, 0x8001))
+
+
 class QrDiscriminator(unittest.TestCase):
     def test_known_payloads_decode_to_0xf00(self):
         for qr in ("MT:-24J0AFN00KA0648G00", "MT:Y.K9042C00KA0648G00", "MT:YNJV75HZ00KA0648G00"):

@@ -82,7 +82,7 @@ One test per suite (`suites[]`):
 | `onboarding-payload` | OnboardingPayloadTestSuite | `TC-DD-1.1` | all-clusters (QR code taken from the DUT's log) |
 | `python-auto-commissioning` | Python Testing Suite - Auto commissioning | `TC_ACE_1_3` | all-clusters |
 | `python-mandatories` | Python Testing Suite - Mandatories | `TC_IDM_12_1` | all-clusters (wildcard read + device dump, no conformance judgement) |
-| `python-no-auto-commissioning` | Python Testing Suite - No auto commissioning | `TC_CGEN_2_5` | all-clusters |
+| `python-no-auto-commissioning` | Python Testing Suite - No auto commissioning | `TC_CGEN_2_5` | terms-and-conditions (`chip-terms-and-conditions-app`), with the PIXITs, QR code and PICS from the test plan sheet |
 | `python-old-format` | Python Testing Suite - Old script format | `TC_ACE_1_2` | all-clusters |
 | `python-old-format-reuse-credentials` | Python Testing Suite - Old script format | `TC_ACE_1_2` | all-clusters, **reuse** credentials |
 
@@ -279,6 +279,7 @@ neither reported nor killed.
 | `expect` | `pass` (default) or `fail` (a test that is *supposed* to fail) |
 | `depends_on` | another entry `id`; skipped (`NOT_RUN`) if that one did not pass |
 | `prompt_answers`, `text_answers` | answers for this step only, tried before the defaults |
+| `pics_folder` | folder of PICS XML files passed as `-p` (relative to the manifest). A test whose PICS are not enabled in the project is skipped, which the harness reports as FAIL. `pics/tc-cgen-2-5/` was generated from the SDK's `ci-pics-values` with `scripts/pics_to_xml.py` |
 | `test_args` | inline test parameters appended to `th-cli run-tests` after `--`, e.g. `["--int-arg", "PIXIT.CGEN.TCRevision:1"]`. Needed by tests that read PIXIT values; the SDK script's own header comment lists the values its CI uses |
 | `config` | optional run-config file (path relative to the manifest), passed as `-c` |
 
@@ -473,9 +474,15 @@ the factory-reset `wipe` is disabled in tests, so they never touch a real app or
   TC_CGEN_2_5 still died with `KeyError: 'PIXIT.CGEN.FailsafeExpiryLengthSeconds'`. The TH accepts several values as one
   space-separated argument (`--int-arg "A:1 B:2"`, the format of a `--tc-params-file`), so the harness merges repeated flags
   from `test_args` into one argument. Suspected CLI bug: no error or warning is shown when values are dropped.
-* **TC_CGEN_2_5 needs three PIXIT parameters** (`PIXIT.CGEN.FailsafeExpiryLengthSeconds`, `RequiredTCAcknowledgements`,
-  `TCRevision`), listed in the SDK script's own header. Whether the all-clusters app supports Terms and Conditions (and
-  whether the project's PICS enable `CGEN.S.F00`) is not known; a skipped test is reported as FAIL, not as a pass.
+* **TC_CGEN_2_5 cannot pass on `chip-all-clusters-app`.** The test plan sheet runs it against
+  `chip-terms-and-conditions-app --tc-min-required-version 1 --tc-required-acknowledgements 1 --custom-flow 2 --capabilities 6`
+  (the same arguments are in the script's own CI header), with `--int-arg "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900
+  PIXIT.CGEN.RequiredTCAcknowledgements:1 PIXIT.CGEN.TCRevision:1"`, `--qr-code MT:-24J08M.00KA0648G00`,
+  `--in-test-commissioning-method on-network` and a PICS folder (`CGEN.S`, `CGEN.S.F00`). The manifest now follows the sheet,
+  and a unit test checks that the QR code decodes to flow 2 and capabilities 6, matching the app's arguments. **Not verified on
+  the TH host:** that `chip-terms-and-conditions-app` is in `apps_dir` (a missing binary fails the step with its path), and
+  the readiness marker `SetupQRCode: [MT:` (a custom-flow device may not announce `_matterc._udp`, so the profile waits for
+  the app's QR line instead).
 * **File-upload prompts are always skipped.** A manual test that needs a real file will fail visibly.
 * **Reuse readiness** was confirmed on the Pi: a device that kept its fabric announces `_matter._tcp`, not
   `_matterc._udp`. If a reuse start ever fails, read that step's `dut.log` (the quiet-log fallback exists for other builds).

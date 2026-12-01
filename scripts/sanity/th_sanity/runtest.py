@@ -1,9 +1,10 @@
 """Run one test case through `th-cli run-tests` and record the outcome as a step."""
+import json
 import os
 import re
 import shutil
 import time
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from . import console
 from .digest import failure_digest
@@ -29,9 +30,43 @@ def merge_repeated_flags(args: List[str]) -> List[str]:
     return out
 
 
+def expected_inline_params(args: List[str]) -> Dict[str, str]:
+    """What th-cli's inline-argument parser should end up with for these arguments: one value per flag."""
+    params: Dict[str, str] = {}
+    i = 0
+    while i < len(args):
+        if args[i].startswith("-"):
+            name = args[i].lstrip("-")
+            if i + 1 < len(args) and not args[i + 1].startswith("-"):
+                params[name] = args[i + 1]
+                i += 2
+                continue
+            params[name] = ""
+        i += 1
+    return params
+
+
+def echoed_inline_params(output: str) -> Optional[Dict[str, str]]:
+    """The inline parameters th-cli says it passed on ('Extra SDK Test Parameters (Execution Only): {...}'),
+    or None when the output has no such block (nothing to compare against)."""
+    m = re.search(r"Extra SDK Test Parameters \(Execution Only\):\s*(\{.*?^\})", output, re.S | re.M)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(1))
+    except ValueError:
+        return None
+
+
+def missing_inline_params(sent: Dict[str, str], echoed: Dict[str, str]) -> Dict[str, str]:
+    """Parameters that were sent but are absent or different in what th-cli echoed."""
+    return {k: v for k, v in sent.items() if echoed.get(k) != v}
+
+
 def run_test(s: Session, sid: str, group: str, test: str, expect: str, answers: List[dict], dut: Optional[str],
              dut_start: str, config: Optional[str] = None, timeout: Optional[int] = None,
-             text_answers: Optional[List[dict]] = None, test_args: Optional[List[str]] = None) -> Optional[int]:
+             text_answers: Optional[List[dict]] = None, test_args: Optional[List[str]] = None,
+             pics_folder: Optional[str] = None) -> Optional[int]:
     """Start the DUT (if the test needs one), run `test`, record PASS/FAIL, return the new execution id.
 
     A step passes only when th-cli finished by itself and the outcome (pass/fail) equals `expect`.
@@ -50,6 +85,8 @@ def run_test(s: Session, sid: str, group: str, test: str, expect: str, answers: 
         args += ["--project-id", str(s.project_id)]
     if config:
         args += ["-c", config]
+    if pics_folder:  # a test that needs PICS (e.g. CGEN.S.F00) is skipped, not run, without them
+        args += ["-p", pics_folder]
     if test_args:  # inline test parameters, e.g. ["--int-arg", "PIXIT.CGEN.TCRevision:1"]
         args += ["--", *merge_repeated_flags(test_args)]
     cmd, dut_cmd = shell_join(args), (getattr(s.dut, "last_command", "") if dut else "")
@@ -69,6 +106,15 @@ def run_test(s: Session, sid: str, group: str, test: str, expect: str, answers: 
         extra = "" if why.startswith("UNHANDLED") else "\n" + out[-400:]
         s.record(sid, group, FAIL, f"INFRA: {why}{extra}", time.time() - t0, log, command=cmd, dut_command=dut_cmd)
         return s.th.last_execution()
+    if test_args:
+        # Never assume the parameters arrived: a dropped PIXIT only shows up later as a KeyError inside the test.
+        sent, echoed = expected_inline_params(merge_repeated_flags(test_args)), echoed_inline_params(out)
+        lost = missing_inline_params(sent, echoed) if echoed is not None else {}
+        if lost:
+            s.record(sid, group, FAIL, "INFRA: th-cli did not pass the inline test parameters through as sent, so this "
+                     f"result says nothing about the test.\n  sent:   {json.dumps(sent)}\n  echoed: {json.dumps(echoed)}",
+                     time.time() - t0, log, command=cmd, dut_command=dut_cmd)
+            return s.th.last_execution()
     if not results and rc != 0:
         s.record(sid, group, FAIL, f"INFRA: rc={rc}, no Results line\n{out[-400:]}", time.time() - t0, log,
                  command=cmd, dut_command=dut_cmd)

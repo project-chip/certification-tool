@@ -667,13 +667,6 @@ class TestArgs(unittest.TestCase):
             suites.run(s)
         self.assertEqual(rt.call_args.kwargs["test_args"], self.ARGS)
 
-    def test_the_shipped_manifest_gives_tc_cgen_2_5_its_pixit_parameters(self):
-        m = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "manifest.json")))
-        entry = next(e for e in m["suites"] if e["test"] == "TC_CGEN_2_5")
-        names = [a.split(":")[0] for a in entry["test_args"] if a != "--int-arg"]
-        self.assertEqual(sorted(names), ["PIXIT.CGEN.FailsafeExpiryLengthSeconds", "PIXIT.CGEN.RequiredTCAcknowledgements",
-                                         "PIXIT.CGEN.TCRevision"])
-
 
 class MergeRepeatedFlags(unittest.TestCase):
     def test_repeated_int_args_become_one_space_separated_argument(self):
@@ -706,6 +699,133 @@ class MergeRepeatedFlags(unittest.TestCase):
         raw = ["--int-arg", "A:1", "--int-arg", "B:2", "--int-arg", "C:3"]
         self.assertEqual(namespace["_parse_extra_args"](raw), {"int-arg": "C:3"})  # the bug: A and B are lost
         self.assertEqual(namespace["_parse_extra_args"](merge_repeated_flags(raw)), {"int-arg": "A:1 B:2 C:3"})
+
+
+class InlineParamDelivery(unittest.TestCase):
+    """The harness checks th-cli's own echo of the inline parameters instead of assuming they arrived."""
+
+    ARGS = ["--int-arg", "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900", "--int-arg", "PIXIT.CGEN.RequiredTCAcknowledgements:1",
+            "--int-arg", "PIXIT.CGEN.TCRevision:1"]
+    # copied from a real transcript: only the last --int-arg survived
+    DROPPED = ('Extra SDK Test Parameters (Execution Only): {\n  "int-arg": "PIXIT.CGEN.TCRevision:1"\n}\n'
+               'Selected tests: {\n  "SDK Python Tests": {}\n}\nResults: 1 passed\n')
+    DELIVERED = ('Extra SDK Test Parameters (Execution Only): {\n  "int-arg": "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900 '
+                 'PIXIT.CGEN.RequiredTCAcknowledgements:1 PIXIT.CGEN.TCRevision:1"\n}\nResults: 1 passed\n')
+
+    def step(self, output, rc=0):
+        s = make_session(prompts=FakePrompts((output, rc, "")))
+        run_test(s, "run-x", "suites", "TC_CGEN_2_5", "pass", [], None, "fresh", test_args=self.ARGS)
+        return s.results.steps[0]
+
+    def test_the_echo_block_is_parsed(self):
+        from th_sanity.runtest import echoed_inline_params
+        self.assertEqual(echoed_inline_params(self.DROPPED), {"int-arg": "PIXIT.CGEN.TCRevision:1"})
+        self.assertIsNone(echoed_inline_params("no such block\nResults: 1 passed\n"))
+
+    def test_what_the_harness_sends_is_what_th_cli_should_end_up_with(self):
+        from th_sanity.runtest import expected_inline_params, merge_repeated_flags
+        self.assertEqual(expected_inline_params(merge_repeated_flags(self.ARGS)),
+                         {"int-arg": "PIXIT.CGEN.FailsafeExpiryLengthSeconds:900 PIXIT.CGEN.RequiredTCAcknowledgements:1 PIXIT.CGEN.TCRevision:1"})
+
+    def test_dropped_values_fail_the_step_even_if_the_test_itself_reports_passed(self):
+        step = self.step(self.DROPPED)
+        self.assertEqual(step["status"], FAIL)
+        self.assertIn("did not pass the inline test parameters through as sent", step["detail"])
+        self.assertIn("FailsafeExpiryLengthSeconds:900", step["detail"])  # what was sent
+        self.assertIn('"int-arg": "PIXIT.CGEN.TCRevision:1"', step["detail"])  # what th-cli echoed
+
+    def test_delivered_values_do_not_trigger_the_check(self):
+        self.assertEqual(self.step(self.DELIVERED)["status"], PASS)
+
+    def test_no_echo_means_no_check(self):
+        self.assertEqual(self.step("Results: 1 passed\n")["status"], PASS)
+
+    def test_a_run_without_test_args_is_never_checked(self):
+        s = make_session(prompts=FakePrompts((self.DROPPED, 0, "")))
+        run_test(s, "run-x", "suites", "TC-1", "pass", [], None, "fresh")
+        self.assertEqual(s.results.steps[0]["status"], PASS)
+
+
+class ShippedManifest(unittest.TestCase):
+    """Internal consistency of manifest.json: mistakes here only show up as a confusing failure on the TH host."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cls.m = json.load(open(os.path.join(cls.dir, "manifest.json")))
+
+    def entries(self):
+        return [("suite " + e["id"], e) for e in self.m["suites"]] + [("custom " + c["id"], c) for c in self.m["custom"]]
+
+    def test_every_dut_names_a_defined_profile(self):
+        for name, e in self.entries():
+            if e.get("dut"):
+                self.assertIn(e["dut"], self.m["dut_profiles"], name)
+
+    def test_tc_cgen_2_5_follows_the_test_plan_sheet(self):
+        for name, e in self.entries():
+            if e.get("test") != "TC_CGEN_2_5":
+                continue
+            self.assertEqual(e["dut"], "terms-and-conditions", name)  # the all-clusters app has no Terms and Conditions
+            args = e["test_args"]
+            self.assertIn("in-test-commissioning-method", " ".join(args))
+            self.assertEqual(args[args.index("--in-test-commissioning-method") + 1], "on-network")
+            ints = [args[i + 1] for i, a in enumerate(args) if a == "--int-arg"]
+            self.assertEqual(sorted(x.split(":")[0] for x in ints), ["PIXIT.CGEN.FailsafeExpiryLengthSeconds",
+                             "PIXIT.CGEN.RequiredTCAcknowledgements", "PIXIT.CGEN.TCRevision"])
+
+    def test_the_qr_code_matches_the_arguments_the_terms_and_conditions_app_is_started_with(self):
+        from th_sanity.prompts import decode_qr
+        prof = self.m["dut_profiles"]["terms-and-conditions"]["args"]
+        flow, caps = int(prof[prof.index("--custom-flow") + 1]), int(prof[prof.index("--capabilities") + 1])
+        for name, e in self.entries():
+            if e.get("dut") == "terms-and-conditions":
+                qr = e["test_args"][e["test_args"].index("--qr-code") + 1]
+                fields = decode_qr(qr)
+                self.assertEqual((fields["flow"], fields["rendezvous"]), (flow, caps), name)
+                self.assertEqual((fields["discriminator"], fields["passcode"]), (3840, 20202021), name)
+
+    def test_the_pics_folder_exists_and_enables_what_the_test_requires(self):
+        import xml.etree.ElementTree as ET
+        for name, e in self.entries():
+            if e.get("pics_folder"):
+                folder = os.path.join(self.dir, e["pics_folder"])
+                self.assertTrue(os.path.isdir(folder), name)
+                enabled = set()
+                for f in os.listdir(folder):
+                    for item in ET.parse(os.path.join(folder, f)).getroot().iter("picsItem"):
+                        if item.findtext("support") == "true":
+                            enabled.add(item.findtext("itemNumber"))
+                self.assertTrue({"CGEN.S", "CGEN.S.F00"} <= enabled, name)  # pics_TC_CGEN_2_5 in the SDK script
+
+    def test_the_terms_and_conditions_readiness_marker_is_a_valid_regex_matching_the_apps_log_line(self):
+        import re
+        marker = self.m["dut_profiles"]["terms-and-conditions"]["ready_marker"]
+        self.assertTrue(re.search(marker, "[SVR] SetupQRCode: [MT:-24J08M.00KA0648G00]"))
+
+
+class PicsFolder(unittest.TestCase):
+    def test_pics_folder_is_passed_with_p_after_the_config_and_before_the_inline_arguments(self):
+        prompts = FakePrompts(("Results: 1 passed\n", 0, ""))
+        s = make_session(prompts=prompts)
+        run_test(s, "run-x", "suites", "TC_CGEN_2_5", "pass", [], None, "fresh", config="/m/c.json", pics_folder="/m/pics",
+                 test_args=["--int-arg", "A:1"])
+        a = prompts.calls[0]["args"]
+        self.assertEqual(a[a.index("-p"):a.index("-p") + 2], ["-p", "/m/pics"])
+        self.assertLess(a.index("-c"), a.index("-p"))
+        self.assertLess(a.index("-p"), a.index("--"))
+
+    def test_no_pics_folder_means_no_p_flag(self):
+        prompts = FakePrompts(("Results: 1 passed\n", 0, ""))
+        run_test(make_session(prompts=prompts), "run-x", "suites", "TC-1", "pass", [], None, "fresh")
+        self.assertNotIn("-p", prompts.calls[0]["args"])
+
+    def test_suites_resolve_the_pics_folder_against_the_manifest_directory(self):
+        s = make_session(suites=[{"id": "a", "suite": "S", "test": "T", "pics_folder": "pics/x"}])
+        with mock.patch.object(suites, "run_test", return_value=None) as rt:
+            rt.side_effect = lambda s_, sid, *a, **k: s_.record(sid, "suites", PASS)
+            suites.run(s)
+        self.assertEqual(rt.call_args.kwargs["pics_folder"], os.path.join(s.manifest_dir, "pics/x"))
 
 
 class OnlyFilter(unittest.TestCase):
