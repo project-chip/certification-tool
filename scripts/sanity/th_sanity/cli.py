@@ -28,15 +28,15 @@ import sys
 from typing import List, Optional, Tuple
 
 from . import console
-from .console import paint
-from .backend import doctor_summary, wait_for_backend
+from .console import LiveStatus, paint
+from .backend import wait_for_backend, wait_for_containers
 from .dut import DutError
 from .lock import LockHeld, acquire_lock
 from .versions import describe, label_matches, parse_versions
 from .phases import abort, cli_commands, coverage, custom, executions, preclean, suites
 from .report import write_report
-from .results import FAIL
-from .session import Session
+from .results import FAIL, NOT_RUN
+from .session import Session, StopRun
 
 # (title, function) in execution order; the pre-flight cleanup runs before phase 1.
 PHASES = [
@@ -96,8 +96,11 @@ def build_parser(default_manifest: str) -> argparse.ArgumentParser:
                     help="keep the throwaway project after the run so failing commands can be re-run against it "
                          "(auto = only when the run did not end GO; the next run's pre-flight deletes it)")
     ap.add_argument("--wait-backend", type=int, default=0, metavar="SECONDS",
-                    help="keep checking for up to this long when the backend is not reachable yet (e.g. just restarted); "
+                    help="keep checking for up to this long when the TH containers are not up yet (e.g. just started); "
                          "default 0 = refuse at once")
+    ap.add_argument("--live", choices=["auto", "always", "never"], default="auto",
+                    help="live status line (elapsed, phase, counts, current step) at the bottom of the terminal; auto = only "
+                         "on a real terminal, never when the CI variable is set or output is piped")
     ap.add_argument("--no-preclean", action="store_true", help="do not delete leftover sanity projects from earlier sessions")
     ap.add_argument("--color", choices=["auto", "always", "never"], default="auto",
                     help="colored output (auto = only on a terminal and when NO_COLOR is not set)")
@@ -131,17 +134,25 @@ def main(argv: Optional[List[str]] = None) -> int:
                     queue.append(known[sid]["depends_on"])
         s.only = chosen
 
-    # Every step talks to the TH through th-cli. With the backend down they would all fail one by one.
-    state, why = wait_for_backend(s.th, a.wait_backend, notify=console.note)
-    if state is None:
-        print(paint(" The TH backend is not reachable, so nothing was started.", "bold", "yellow"), file=sys.stderr)
-        print(f"   th-cli said: {why}", file=sys.stderr)
-        diagnosis = doctor_summary(s.th)
-        if diagnosis:
-            print("\n   `th-cli doctor` reports:\n" + "\n".join("     " + ln for ln in diagnosis.splitlines()) + "\n", file=sys.stderr)
-        print(" Start the TH (./scripts/start.sh) and check it with `th-cli doctor`. If it is still starting, rerun with\n"
+    # Every step talks to the TH through th-cli. With the containers down they would all fail one by one, so ask
+    # Docker first. (That the API answers is itself tested in phase 1, with `th-cli test-runner-status`.)
+    containers = wait_for_containers(a.wait_backend, notify=console.note)
+    if containers.usable and containers.problems:
+        print(paint(" The TH is not running, so nothing was started. `docker ps` says:", "bold", "yellow"), file=sys.stderr)
+        for problem in containers.problems:
+            print(f"   - {problem}", file=sys.stderr)
+        print("\n Start it with ./scripts/start.sh (or `docker compose up -d`). If it was just started, rerun with\n"
               " --wait-backend 120. Nothing was changed.", file=sys.stderr)
         return 2
+    if not containers.usable:
+        # Docker cannot be queried (not installed, or this user may not use it): ask the API once instead.
+        print(paint(f" Cannot check the containers with `docker ps` ({containers.detail}); asking the API instead.", "yellow"))
+        state, why = wait_for_backend(s.th, a.wait_backend, notify=console.note)
+        if state is None:
+            print(paint(" The TH backend is not reachable, so nothing was started.", "bold", "yellow"), file=sys.stderr)
+            print(f"   th-cli said: {why}\n\n Start it with ./scripts/start.sh. If it was just started, rerun with\n"
+                  " --wait-backend 120. Nothing was changed.", file=sys.stderr)
+            return 2
 
     if a.list_suites:
         if not coverage.load_live(s):
@@ -187,6 +198,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     s.versions = parse_versions(s.th.run(["--version"])[1])
     version = a.version_label or s.versions.get("th", "unknown")
     print(f"\n TH under test: {paint(describe(s.versions), 'bold')}" + (f"   (label: {a.version_label})" if a.version_label else ""))
+    live = None
+    if a.live == "always" or (a.live == "auto" and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+                              and not os.environ.get("CI")):
+        live = LiveStatus(s.results.status_line)
+        live.start()
     try:
         if existing:
             preclean.stop_existing_dut(s, existing)
@@ -200,12 +216,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         for n, (title, fn) in enumerate(phases, 1):
             s.results.phase(n, title, len(phases))
             fn(s)
+            s.results.end_phase()
+    except StopRun as stop:
+        s.results.end_phase()
+        s.record("remaining-steps-not-run", "harness", NOT_RUN, str(stop))
     except KeyboardInterrupt:
         s.record("interrupted", "harness", FAIL, "interrupted by user")
     finally:
-        if not a.dry_run:  # dry run must never kill a DUT app the user is running
-            try:
-                preclean.final_cleanup(s, keep=a.keep_project)
-            except KeyboardInterrupt:
-                print("cleanup interrupted; writing report anyway", flush=True)
+        try:
+            if not a.dry_run:  # dry run must never kill a DUT app the user is running
+                try:
+                    preclean.final_cleanup(s, keep=a.keep_project)
+                except KeyboardInterrupt:
+                    print("cleanup interrupted; writing report anyway", flush=True)
+        finally:
+            if live:
+                live.stop()  # restore the terminal before the summary is printed
     return write_report(s, version)

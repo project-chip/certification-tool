@@ -64,6 +64,7 @@ def _repeat(s: Session, g: str, target, sdir: str) -> None:
         return
     meta = s.exec_meta[target]
     t0 = time.time()
+    s.results.begin("execution-repeat")
     before = s.th.exec_set()
     if meta.get("dut"):
         err = s.start_dut(meta["dut"], fresh=True, step_dir=sdir)

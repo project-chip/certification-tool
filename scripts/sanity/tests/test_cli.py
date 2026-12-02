@@ -8,6 +8,7 @@ from unittest import mock
 
 import fakes  # noqa: F401  (sets sys.path)
 from th_sanity import cli
+from th_sanity.backend import Containers
 from th_sanity.dut import DutError, DutManager
 from th_sanity.thcli import ThCli
 
@@ -25,7 +26,7 @@ class StartupSafety(unittest.TestCase):
             json.dump({"dut_profiles": {"d": {"binary": NAME, "wipe": ""}}, "apps_dir": self.tmp, "suites": []}, f)
         self.out = os.path.join(self.tmp, "out")
         # main() takes a real per-host lock; several calls in one process would collide with each other
-        for target, value in (("acquire_lock", mock.Mock()), ("wait_for_backend", ("idle", ""))):
+        for target, value in (("acquire_lock", mock.Mock()), ("wait_for_containers", Containers(usable=True))):
             patcher = mock.patch.object(cli, target, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -223,11 +224,7 @@ class StartupSafety(unittest.TestCase):
 
 
 class BackendDown(unittest.TestCase):
-    """The backend is checked before anything else: one clear refusal instead of a dozen failing steps."""
-
-    # last line of the real failure output when the backend is stopped
-    REAL_ERROR = ("Traceback (most recent call last):\n  File \"x.py\", line 1\n"
-                  "th_cli.api_lib_autogen.exceptions.ResponseHandlingException: Error handling response: All connection attempts failed\n")
+    """The TH containers are checked with `docker ps` before anything else: one refusal that names the container."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -235,53 +232,92 @@ class BackendDown(unittest.TestCase):
         json.dump({"dut_profiles": {"d": {"binary": NAME, "wipe": ""}}, "apps_dir": self.tmp, "suites": []},
                   open(self.manifest, "w"))
         self.out = os.path.join(self.tmp, "out")
-        self.calls = []
+        self.th_calls = []
 
-    def main(self, *args, status=(1, None), doctor=(1, "backend container is not running")):
+    def main(self, *args, containers=None, api=(1, "Error: All connection attempts failed")):
         def run(_self, argv, timeout=120, env=None):
-            self.calls.append(list(argv))
-            if argv[:2] == ["test-runner-status", "--json"]:
-                return (status[0], status[1] if status[1] is not None else self.REAL_ERROR)
-            if argv == ["doctor"]:
-                return doctor
-            return 0, ""
+            self.th_calls.append(list(argv))
+            return api if argv[:2] == ["test-runner-status", "--json"] else (0, "")
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err), mock.patch.object(ThCli, "run", run), \
+                mock.patch.object(cli, "wait_for_containers", return_value=containers), \
                 mock.patch.object(cli, "acquire_lock", side_effect=AssertionError("must not get that far")), \
                 mock.patch.object(DutManager, "find_running", side_effect=AssertionError("must not get that far")):
             code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--color", "never", *args])
         return code, out.getvalue(), err.getvalue()
 
-    def test_a_stopped_backend_is_one_refusal_and_nothing_else_runs(self):
-        code, out, err = self.main()
+    def test_a_stopped_backend_container_is_one_refusal_that_names_it(self):
+        down = Containers(usable=True, problems=["backend: not running (certification-tool-backend-1: Exited (1) 3 minutes ago)"])
+        code, out, err = self.main(containers=down)
         self.assertEqual(code, 2)
-        self.assertIn("The TH backend is not reachable, so nothing was started", err)
-        self.assertIn("All connection attempts failed", err)       # what th-cli said
-        self.assertIn("th-cli doctor", err)
-        self.assertIn("backend container is not running", err)      # the doctor's own diagnosis
+        self.assertIn("The TH is not running, so nothing was started. `docker ps` says", err)
+        self.assertIn("backend: not running (certification-tool-backend-1: Exited (1) 3 minutes ago)", err)
+        self.assertIn("./scripts/start.sh", err)
         self.assertIn("--wait-backend 120", err)
         self.assertIn("Nothing was changed", err)
         self.assertFalse(os.path.exists(self.out))
-        self.assertEqual([c[0] for c in self.calls], ["test-runner-status", "doctor"])  # no project, no cleanup, no version
+        self.assertEqual(self.th_calls, [])  # th-cli is not even run: the containers decide
 
     def test_dry_run_and_list_suites_are_refused_the_same_way(self):
+        down = Containers(usable=True, problems=["proxy: no such container"])
         for flag in ("--dry-run", "--list-suites"):
-            self.calls.clear()
-            code, _, err = self.main(flag)
+            code, _, err = self.main(flag, containers=down)
             self.assertEqual(code, 2, flag)
-            self.assertIn("not reachable", err, flag)
+            self.assertIn("proxy: no such container", err, flag)
 
-    def test_no_doctor_output_is_not_an_error(self):
-        code, _, err = self.main(doctor=(127, "th-cli not found"))
+    def test_when_docker_cannot_be_queried_the_api_is_asked_once_and_the_user_is_told(self):
+        unusable = Containers(usable=False, detail="permission denied while trying to connect to the Docker daemon socket")
+        code, out, err = self.main(containers=unusable)  # the API does not answer either
         self.assertEqual(code, 2)
-        self.assertNotIn("`th-cli doctor` reports", err)
+        self.assertIn("Cannot check the containers with `docker ps` (permission denied", out)
+        self.assertIn("The TH backend is not reachable", err)
+        self.assertIn("All connection attempts failed", err)
+        self.assertEqual([c[0] for c in self.th_calls], ["test-runner-status"])
 
-    def test_the_wait_option_is_forwarded(self):
+    def test_the_wait_option_is_forwarded_to_the_container_check(self):
         seen = {}
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
-                mock.patch.object(cli, "wait_for_backend", side_effect=lambda th, wait, notify=None: seen.update(wait=wait) or (None, "x")):
+                mock.patch.object(cli, "wait_for_containers",
+                                  side_effect=lambda wait_s, notify=None: seen.update(wait=wait_s) or Containers(usable=True, problems=["x"])):
             cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--wait-backend", "90"])
         self.assertEqual(seen["wait"], 90)
+
+
+class StopsWhenTheApiDoesNotAnswer(unittest.TestCase):
+    """Containers up, API silent: test-runner-status is the failing test, and the run stops there."""
+
+    def test_the_run_stops_after_phase_one_and_says_what_was_not_run(self):
+        from th_sanity.phases import cli_commands
+        from th_sanity.session import StopRun
+        import fakes
+        th = fakes.FakeTh()
+        th.handler = lambda a: (1, "Error: All connection attempts failed") if a[0] == "test-runner-status" else (0, "ok")
+        s = fakes.make_session(th=th)
+        with self.assertRaises(StopRun) as cm, redirect_stdout(io.StringIO()):
+            cli_commands.run(s)
+        self.assertIn("test-runner-status", str(cm.exception))
+        ids = [x["id"] for x in s.results.steps]
+        self.assertEqual(ids, ["version", "test-runner-status", "doctor"])  # nothing after it ran
+        self.assertEqual(s.results.steps[1]["status"], "FAIL")
+
+    def test_main_records_the_remaining_steps_as_not_run_and_still_writes_the_report(self):
+        tmp = tempfile.mkdtemp()
+        manifest = os.path.join(tmp, "m.json")
+        json.dump({"dut_profiles": {}, "suites": []}, open(manifest, "w"))
+
+        def stop(s):
+            from th_sanity.session import StopRun
+            raise StopRun("the backend does not answer")
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                mock.patch.object(cli, "PHASES", [("CLI commands", stop)]), mock.patch.object(cli.preclean, "preclean"), \
+                mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "wait_for_containers", return_value=Containers(usable=True)), \
+                mock.patch.object(DutManager, "find_running", return_value=[]), mock.patch.object(ThCli, "run", return_value=(0, "")):
+            code = cli.main(["--manifest", manifest, "--out-dir", os.path.join(tmp, "o"), "--yes", "--color", "never", "--live", "never"])
+        self.assertEqual(code, 1)
+        report = json.load(open(os.path.join(tmp, "o", sorted(os.listdir(os.path.join(tmp, "o")))[-1], "report.json")))
+        step = next(x for x in report["steps"] if x["id"] == "remaining-steps-not-run")
+        self.assertEqual(step["status"], "NOT_RUN")
+        self.assertIn("the backend does not answer", step["detail"])
 
 
 if __name__ == "__main__":

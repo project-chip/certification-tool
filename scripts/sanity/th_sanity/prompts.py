@@ -71,6 +71,11 @@ class PromptDriver:
         self.th, self.results, self.dut = th, results, dut
         self.last_qr: Optional[str] = None
 
+    def heartbeat_text(self, step_secs: int, timeout: int, tail: str) -> str:
+        """The periodic line printed while a test runs: total elapsed, where we are, counts so far, last output."""
+        return (f"      [{self.results.elapsed()}] {self.results.progress} | {self.results.tally_plain()} | "
+                f"step {step_secs}s/{timeout}s | {tail[:100]}")
+
     def resolve_text(self, value: str) -> Optional[str]:
         """Text answers may be literals or tokens: @dut_qr = the QR code the DUT printed at startup,
         @qr_disc = the discriminator (hex) inside that QR code."""
@@ -163,8 +168,7 @@ class PromptDriver:
                     beat = time.time()
                     tail = (cli_log and file_tail(cli_log)) or next(
                         (ln.strip() for ln in reversed(buf.splitlines()) if ln.strip()), "(no output yet)")
-                    print(console.paint(f"      [{self.results.elapsed()}] {self.results.progress} | "
-                                        f"step {int(beat - start)}s/{timeout}s | {tail[:100]}", "gray"), flush=True)
+                    print(console.paint(self.heartbeat_text(int(beat - start), timeout, tail), "gray"), flush=True)
             clean = not why
         finally:
             if proc.poll() is None:

@@ -25,6 +25,7 @@ def run(s: Session) -> None:
         s.record(STEP, G, NOT_RUN, f"manifest entry {cfg['from']!r} missing or has TODO")
         return
     s.results.progress = "abort while running"
+    s.results.begin(STEP)
     sdir = s.step_dir(G, STEP)
     if meta.get("dut"):
         err = s.start_dut(meta["dut"], fresh=True, step_dir=sdir)

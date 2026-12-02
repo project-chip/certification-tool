@@ -3,14 +3,19 @@ import os
 import time
 
 from ..results import FAIL, PASS
-from ..session import Session
+from ..session import Session, StopRun
 from ..thcli import items
 
 
 def run(s: Session) -> None:
     g = "cli"
     s.cli_step("version", g, ["--version"])
-    s.cli_step("test-runner-status", g, ["test-runner-status", "--json"])
+    answered, _ = s.cli_step("test-runner-status", g, ["test-runner-status", "--json"])
+    s.cli_step("doctor", g, ["doctor"], timeout=90)  # the CLI's own diagnosis of the API, config and containers
+    if not answered:
+        # The containers are up (checked before the run) but the API does not answer, e.g. the backend is still
+        # starting. Every other step would fail for the same reason.
+        raise StopRun("the backend does not answer `th-cli test-runner-status`; the remaining steps would only repeat that failure")
     s.cli_step("available-tests-json", g, ["available-tests", "--json"])
     s.cli_step("available-tests-compact", g, ["available-tests", "--compact"])
     s.cli_step("available-tests-group-by-cluster", g, ["available-tests", "--group-by-cluster"])

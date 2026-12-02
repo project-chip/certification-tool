@@ -16,6 +16,11 @@ STEP_DIRS = {"suites": "suites", "custom": "custom", "cli": "cli", "executions":
 CLI_OUTPUT = "cli-output.txt"  # the command, its exit code and its full output, one per CLI step
 
 
+class StopRun(Exception):
+    """Raised by a phase when going on would only repeat one failure (for example the backend does not answer).
+    The run still cleans up and writes its report."""
+
+
 class Session:
     def __init__(self, manifest: dict, manifest_dir: str, out_dir: str, dry_run: bool = False,
                  th: Optional[ThCli] = None, dut: Optional[DutManager] = None,
@@ -82,6 +87,7 @@ class Session:
         """Run one th-cli command as a recorded step. Passes when the exit code is allowed and the output contains
         `must_contain`. The full output is saved in the step folder."""
         t0 = time.time()
+        self.results.begin(sid)
         rc, out = self.th.run(args, timeout=timeout, env=env)
         self.save_cli_output(group, sid, args, rc, out, time.time() - t0)
         good = rc in ok_rc and (must_contain in out)

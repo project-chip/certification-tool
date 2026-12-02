@@ -72,6 +72,7 @@ def run_test(s: Session, sid: str, group: str, test: str, expect: str, answers: 
     A step passes only when th-cli finished by itself and the outcome (pass/fail) equals `expect`.
     Infrastructure problems (DUT did not start, unhandled prompt, timeout, no results line) always fail."""
     t0 = time.time()
+    s.results.begin(sid)
     timeout = timeout or s.run_timeout
     sdir = s.step_dir(group, sid)
     if dut:

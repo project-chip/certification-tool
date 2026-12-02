@@ -120,7 +120,8 @@ manifest against the live TH without running anything.
 | `--kill-existing` | allow the harness to stop a DUT app that is already running (otherwise it refuses to start) |
 | `--only ID[,ID...]` | **focused run** for iterating on a failing suite: runs only those `suites[]` entries (plus the entries they `depends_on`) in a throwaway project and skips the CLI, custom and execution phases. The report is marked *not a release verdict*. Example: `--only python-mandatories` |
 | `--keep-project auto\|always\|never` | keep the throwaway project after the run so the commands in the report can be re-run against it (their `-i <id>` otherwise points at a deleted project). `auto` (default) keeps it only when the run did not end GO; the next run's pre-flight deletes it |
-| `--wait-backend SECONDS` | when the backend is not reachable yet (for example just restarted), keep checking for up to this long before refusing. Default 0: refuse at once |
+| `--wait-backend SECONDS` | when the TH containers are not up yet (for example just started), keep checking `docker ps` for up to this long before refusing. Default 0: refuse at once |
+| `--live auto\|always\|never` | live status line at the bottom of the terminal: elapsed time, phase, counts so far (`✔ 10  ✘ 1  ○ 0`) and the step that is running with its own timer. `auto` = only on a real terminal, never when the `CI` variable is set, `TERM` is `dumb` or output is piped |
 | `--no-preclean` | do not delete leftover `sanity-*` projects from earlier sessions |
 | `--color auto\|always\|never` | colour output; `auto` = only on a terminal and when `NO_COLOR` is unset. Use `always` with `tee`, then `less -R` |
 
@@ -133,9 +134,11 @@ manifest against the live TH without running anything.
 ```
 
 **Start-up gates** (nothing is changed if any of them stops the run, exit code 2)
-0. The TH backend must answer `th-cli test-runner-status`. Checked first, before the confirmation prompt, for every mode
-   (including `--dry-run` and `--list-suites`); on failure the harness prints what `th-cli` said and the output of
-   `th-cli doctor` (read-only; it shows which container is down) instead of letting every step fail one by one.
+0. The TH containers must be running, checked with `docker ps -a` before anything else and for every mode (including
+   `--dry-run` and `--list-suites`): `proxy`, `db` and `backend` (the frontend is not needed). A crashed, missing,
+   unhealthy or still-starting container is named in the refusal, with its status. If Docker cannot be queried (not installed,
+   no permission) the harness says so and asks the API once instead. This only looks at the containers; that the API
+   answers is tested in phase 1.
 1. A DUT app already running → refuse, naming the pid and command line (unless `--kill-existing`).
 2. "Close the TH UI" confirmation (skipped by `--dry-run` / `--yes`).
 
@@ -144,7 +147,7 @@ With `--kill-existing`, a running DUT app is stopped here and recorded as the st
 
 | # | Phase | What it checks |
 |---|---|---|
-| 1 | **CLI commands** | `--version`, `test-runner-status`, `available-tests` (4 variants), `project` list/create/update/edit/applicable-tests/export/import, `rescan-tests`. With the engine idle: `abort-testing` must be **refused** (HTTP 409 "not active") and the engine must stay idle. Uses a throwaway project |
+| 1 | **CLI commands** | `--version`, `test-runner-status` and `doctor` (both are tests, with their output saved; if `test-runner-status` fails the run stops there, because every later step would repeat that failure), `available-tests` (4 variants), `project` list/create/update/edit/applicable-tests/export/import, `rescan-tests`. With the engine idle: `abort-testing` must be **refused** (HTTP 409 "not active") and the engine must stay idle. Uses a throwaway project |
 | 2 | **Coverage gate** | every suite that exists in the TH is either in the manifest or explicitly excluded; every manifest entry points at a suite/test that exists. A new suite nobody added fails the run |
 | 3 | **Test suites** | one representative test per suite, DUT started `fresh` or `reuse` as each entry says |
 | 4 | **Custom tests** | SDK tests are copied into the custom folders, **one** rescan, each must appear in its expected `<suite>-custom` suite, runnable ones are run, files removed, **one** rescan, each must be gone |
@@ -211,8 +214,16 @@ output (`[FAILED]` / `[ERROR]` tree entries, `ERROR` log lines, tracebacks), so 
 The console and `report.md` group results into **Test suites**, **Custom tests**, **CLI commands**, **Coverage gate**
 and **Harness**. Coverage checks are counted separately: they are a pre-flight gate, not test results.
 
-While a test runs you get a status line every 30 s: elapsed time, phase/suite counter and the last line `th-cli`
-printed. Every line starts with the total elapsed time.
+**Progress while it runs.** Every line starts with the total elapsed time. Each phase ends with its own counts next to the
+running total, for example `Phase 3/5 done in 3m20s   this phase ✔ 6 ✘ 2 ○ 0   total ✔ 29 ✘ 2 ○ 1`. On a terminal a live
+status line stays at the bottom and is repainted every second and after each line
+(`03:12 │ 3/5 Test suites │ ✔ 29 ✘ 1 ○ 0 │ ▶ run-python-no-auto-commissioning 25s`); it replaces `sys.stdout` while active
+and is removed before the final summary. In a log, a pipe or CI there is no cursor control: instead, while a test runs, one
+line every 30 s carries the elapsed time, the suite counter, the counts so far and the last line `th-cli` printed.
+
+**Machine-readable results.** Besides `report.md` and `report.json`, every run writes `report.xml` in JUnit format (one suite
+per category, one test case per step, failures and skips mapped, the command and DUT command in `system-out`), which CI
+test reporters read. The summary ends with the slowest steps.
 
 ---
 
@@ -225,7 +236,8 @@ The harness changes real things (kills processes, deletes projects, copies files
 | DUT app already running | **Refuses to start** (exit 2) and names it. `--kill-existing` opts in; the stop is a recorded step and fails if the app is still running (e.g. owned by root). It is **not restored** afterwards |
 | Process list cannot be read (`ps` failed) | Refuses to start instead of assuming nothing runs |
 | TH UI open | Asks you to close it and waits for Enter (n / Ctrl-C / Ctrl-D cancels, nothing changed) |
-| TH backend not reachable | Refuses to start (exit 2) before anything else, with `th-cli doctor`'s diagnosis. `--wait-backend N` waits for a backend that is still starting |
+| TH containers not running | Refuses to start (exit 2) before anything else, naming each container that is down (from `docker ps -a`). `--wait-backend N` waits for containers that are still starting |
+| API silent although the containers are up | `th-cli test-runner-status` fails in phase 1 and the run stops there, recording the remaining steps as not run |
 | Test engine busy at start | `runner-idle-before-abort` fails and the idle-abort check is skipped, so that check never aborts a run it did not start (the final cleanup does, see [limitations](#known-limitations-and-open-findings)) |
 | Two harness runs at once | Refused (exit 2): a per-host lock is held for the life of the process (a crash releases it). Two runs would share the test engine and the DUT, and one's pre-flight would delete the other's live project |
 | Leftover projects | Only names matching `cleanup.project_name_regex` are deleted; refuses if more than `cleanup.max_delete` match; never in `--dry-run` |
@@ -508,7 +520,8 @@ the factory-reset `wipe` is disabled in tests, so they never touch a real app or
 
 | Symptom | Likely cause / what to do |
 |---|---|
-| Exit 2, "The TH backend is not reachable" | start the TH (`./scripts/start.sh`) and see `th-cli doctor`; after a restart use `--wait-backend 120` |
+| Exit 2, "The TH is not running ... `docker ps` says" | start the TH (`./scripts/start.sh`); right after starting it use `--wait-backend 120` |
+| Containers up but phase 1 stops at `test-runner-status` | the backend is probably still starting; see the `doctor` step's `cli-output.txt` and wait for the API |
 | Exit 2, "A DUT app is already running" | stop it (Ctrl-C in its terminal) or pass `--kill-existing` |
 | Exit 2, "Not running in a terminal" | close the UI yourself and pass `--yes` |
 | `runner-idle-before-abort` FAIL | a test run is active on the TH; wait for it or `th-cli abort-testing` |

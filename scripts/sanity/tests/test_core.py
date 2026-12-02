@@ -455,14 +455,105 @@ class BackendProbe(unittest.TestCase):
         wait_for_backend(th, wait_s=0, sleep=lambda s: self.fail("must not sleep"))
         self.assertEqual(probes() - before, 1)
 
-    def test_doctor_output_is_trimmed_and_unavailable_doctor_gives_nothing(self):
-        from th_sanity.backend import doctor_summary
-        th = FakeTh()
-        th.handler = lambda a: (1, "\n".join(f"line {i}" for i in range(40)))
-        text = doctor_summary(th, lines=5)
-        self.assertEqual(text.splitlines(), [f"line {i}" for i in range(35, 40)])
-        th.handler = lambda a: (127, "th-cli not found")
-        self.assertEqual(doctor_summary(th), "")
+
+# `docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Label "com.docker.compose.service"}}'` on a healthy TH host
+PS_UP = ("certification-tool-frontend-1\tUp 2 hours\tfrontend\n"
+         "certification-tool-backend-1\tUp 2 hours (healthy)\tbackend\n"
+         "certification-tool-db-1\tUp 2 hours\tdb\n"
+         "certification-tool-proxy-1\tUp 2 hours\tproxy\n"
+         "th-sdk\tExited (0) 3 days ago\t\n")
+
+
+class DockerCheck(unittest.TestCase):
+    def rows(self, text):
+        from th_sanity.backend import parse_docker_ps
+        return parse_docker_ps(text)
+
+    def test_a_healthy_th_has_no_problems_and_unrelated_containers_are_ignored(self):
+        from th_sanity.backend import check_services
+        self.assertEqual(check_services(self.rows(PS_UP)), [])
+
+    def test_the_frontend_is_not_required(self):
+        from th_sanity.backend import check_services
+        self.assertEqual(check_services(self.rows(PS_UP.replace("Up 2 hours\tfrontend", "Exited (0) 1 hour ago\tfrontend"))), [])
+
+    def test_a_crashed_backend_is_named_with_its_exit_status(self):
+        from th_sanity.backend import check_services
+        problems = check_services(self.rows(PS_UP.replace("Up 2 hours (healthy)\tbackend", "Exited (1) 3 minutes ago\tbackend")))
+        self.assertEqual(problems, ["backend: not running (certification-tool-backend-1: Exited (1) 3 minutes ago)"])
+
+    def test_unhealthy_and_starting_are_problems_with_their_own_wording(self):
+        from th_sanity.backend import check_services
+        unhealthy = check_services(self.rows(PS_UP.replace("(healthy)", "(unhealthy)")))
+        starting = check_services(self.rows(PS_UP.replace("(healthy)", "(health: starting)")))
+        self.assertIn("backend: unhealthy", unhealthy[0])
+        self.assertIn("backend: still starting", starting[0])
+
+    def test_a_missing_container_and_several_problems_are_all_listed(self):
+        from th_sanity.backend import check_services
+        only_db = "certification-tool-db-1\tUp 1 hour\tdb\n"
+        problems = check_services(self.rows(only_db))
+        self.assertEqual([p.split(":")[0] for p in problems], ["proxy", "backend"])
+        self.assertIn("no such container", problems[0])
+
+    def test_containers_started_without_compose_are_found_by_name(self):
+        from th_sanity.backend import check_services
+        text = "myproject_proxy_1\tUp 1 hour\t\nmyproject_db_1\tUp 1 hour\t\nmyproject_backend_1\tUp 1 hour\t\n"
+        self.assertEqual(check_services(self.rows(text)), [])
+
+    def test_a_restarted_service_prefers_the_running_container_over_the_old_exited_one(self):
+        from th_sanity.backend import check_services
+        text = PS_UP + "old-backend-1\tExited (137) 9 days ago\tbackend\n"
+        self.assertEqual(check_services(self.rows(text)), [])
+
+    def test_read_containers_reports_why_docker_is_unusable(self):
+        from th_sanity.backend import read_containers
+        import subprocess as sp
+        ok = lambda *a, **k: sp.CompletedProcess(a[0], 0, PS_UP, "")
+        self.assertEqual(len(read_containers(ok)[0]), 5)
+
+        def missing(*a, **k):
+            raise FileNotFoundError()
+        self.assertEqual(read_containers(missing), (None, "docker is not installed or not on PATH"))
+        denied = lambda *a, **k: sp.CompletedProcess(a[0], 1, "", "permission denied while trying to connect to the Docker daemon socket\n")
+        rows, why = read_containers(denied)
+        self.assertIsNone(rows)
+        self.assertIn("permission denied", why)
+
+        def slow(*a, **k):
+            raise sp.TimeoutExpired("docker", 30)
+        self.assertEqual(read_containers(slow), (None, "docker ps timed out"))
+
+    def test_containers_that_come_up_during_the_wait_are_accepted(self):
+        from th_sanity.backend import wait_for_containers
+        answers = iter([(self.rows(PS_UP.replace("Up 2 hours (healthy)", "Up 5 seconds (health: starting)")), ""),
+                        (self.rows(PS_UP.replace("Up 2 hours (healthy)", "Up 5 seconds (health: starting)")), ""),
+                        (self.rows(PS_UP), "")])
+        clock = {"t": 0.0}
+        notes = []
+        result = wait_for_containers(30, interval=3, notify=notes.append, reader=lambda: next(answers),
+                                     sleep=lambda s: clock.__setitem__("t", clock["t"] + s), clock=lambda: clock["t"])
+        self.assertTrue(result.usable)
+        self.assertEqual(result.problems, [])
+        self.assertEqual((len(notes), clock["t"]), (1, 6.0))
+
+    def test_the_wait_gives_up_at_the_deadline_and_zero_means_one_look(self):
+        from th_sanity.backend import wait_for_containers
+        clock = {"t": 0.0}
+        down = lambda: (self.rows("certification-tool-db-1\tUp 1 hour\tdb\n"), "")
+        result = wait_for_containers(10, interval=4, reader=down, sleep=lambda s: clock.__setitem__("t", clock["t"] + s),
+                                     clock=lambda: clock["t"])
+        self.assertTrue(result.problems)
+        self.assertEqual(clock["t"], 10.0)
+        looks = []
+        wait_for_containers(0, reader=lambda: (looks.append(1) or (self.rows(PS_UP), "")), sleep=lambda s: self.fail("must not sleep"))
+        self.assertEqual(len(looks), 1)
+
+    def test_unusable_docker_is_not_waited_for(self):
+        from th_sanity.backend import wait_for_containers
+        result = wait_for_containers(60, reader=lambda: (None, "docker is not installed or not on PATH"),
+                                     sleep=lambda s: self.fail("must not sleep"))
+        self.assertFalse(result.usable)
 
 
 class ResultsVerdict(unittest.TestCase):

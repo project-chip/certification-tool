@@ -1,10 +1,31 @@
-"""Is the TH backend reachable? Checked before anything else, so a stopped backend is one clear refusal and not a
-dozen failing steps."""
+"""Are the TH containers running? Checked with `docker ps` before anything else, so a stopped backend is one clear
+refusal that names the container, and not a dozen failing steps.
+
+This looks at the containers, not at the API: `th-cli test-runner-status` and `th-cli doctor` are *tests* of the
+harness run (phase 1), recorded in the report. If Docker itself cannot be queried (not installed, no permission for
+the socket) the check falls back to asking the API once, and says so.
+"""
 import json
+import re
+import subprocess
 import time
-from typing import Callable, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .thcli import ThCli, enum_name
+
+# th-cli reaches the backend through the proxy, and the backend needs its database. The frontend is not needed
+# (and the UI is supposed to be closed anyway).
+REQUIRED_SERVICES = ("proxy", "db", "backend")
+FORMAT = '{{.Names}}\t{{.Status}}\t{{.Label "com.docker.compose.service"}}'
+
+
+@dataclass
+class Containers:
+    usable: bool                      # False when `docker ps` itself could not be run
+    problems: List[str] = field(default_factory=list)
+    rows: List[Dict[str, str]] = field(default_factory=list)
+    detail: str = ""                  # why docker was not usable
 
 
 def _last_line(text: str, limit: int = 300) -> str:
@@ -12,9 +33,80 @@ def _last_line(text: str, limit: int = 300) -> str:
     return (lines[-1] if lines else "(no output)")[:limit]
 
 
+def parse_docker_ps(text: str) -> List[Dict[str, str]]:
+    rows = []
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2 and parts[0].strip():
+            rows.append({"name": parts[0].strip(), "status": parts[1].strip(),
+                         "service": parts[2].strip() if len(parts) > 2 else ""})
+    return rows
+
+
+def read_containers(run: Callable = subprocess.run) -> Tuple[Optional[List[Dict[str, str]]], str]:
+    """(rows, "") from `docker ps -a`, or (None, why) when docker cannot be queried. `-a` so that a crashed container
+    shows up as 'Exited (1) ...' instead of simply being absent."""
+    try:
+        done = run(["docker", "ps", "-a", "--format", FORMAT], capture_output=True, text=True, timeout=30)
+    except FileNotFoundError:
+        return None, "docker is not installed or not on PATH"
+    except subprocess.TimeoutExpired:
+        return None, "docker ps timed out"
+    except OSError as e:
+        return None, str(e)
+    if done.returncode != 0:
+        return None, _last_line(done.stderr or done.stdout)
+    return parse_docker_ps(done.stdout), ""
+
+
+def _matches(row: Dict[str, str], service: str) -> bool:
+    # compose labels every container with its service; the name pattern covers containers started some other way
+    return row["service"] == service or bool(re.search(rf"(^|[-_]){re.escape(service)}[-_]\d+$", row["name"]))
+
+
+def check_services(rows: List[Dict[str, str]], required=REQUIRED_SERVICES) -> List[str]:
+    """What is wrong with the required services; an empty list means they are all up."""
+    problems = []
+    for service in required:
+        found = [r for r in rows if _matches(r, service)]
+        if not found:
+            problems.append(f"{service}: no such container (was the TH started? ./scripts/start.sh)")
+            continue
+        best = next((r for r in found if r["status"].startswith("Up")), found[0])
+        status = best["status"]
+        if not status.startswith("Up"):
+            problems.append(f"{service}: not running ({best['name']}: {status})")
+        elif "unhealthy" in status:
+            problems.append(f"{service}: unhealthy ({best['name']}: {status})")
+        elif "health: starting" in status:
+            problems.append(f"{service}: still starting ({best['name']}: {status})")
+    return problems
+
+
+def check_containers(reader: Callable = read_containers) -> Containers:
+    rows, why = reader()
+    if rows is None:
+        return Containers(usable=False, detail=why)
+    return Containers(usable=True, problems=check_services(rows), rows=rows)
+
+
+def wait_for_containers(wait_s: int = 0, interval: int = 3, notify: Optional[Callable[[str], None]] = None,
+                        reader: Callable = read_containers, sleep: Callable[[float], None] = time.sleep,
+                        clock: Callable[[], float] = time.time) -> Containers:
+    """Check once, and keep checking for up to `wait_s` seconds (containers that were just started need a while)."""
+    deadline = clock() + wait_s
+    result = check_containers(reader)
+    if result.usable and result.problems and wait_s > 0 and notify:
+        notify(f"waiting up to {wait_s}s for the TH containers ({result.problems[0]})")
+    while result.usable and result.problems and clock() < deadline:
+        sleep(min(interval, max(0.0, deadline - clock())))
+        result = check_containers(reader)
+    return result
+
+
+# ---- fallback when docker cannot be queried: ask the API once
 def probe(th: ThCli) -> Tuple[Optional[str], str]:
-    """(runner state, "") when the backend answers, else (None, why). Any state (idle, running, ...) means it is up;
-    whether the engine is idle is checked later."""
+    """(runner state, "") when the backend answers, else (None, why). Any state (idle, running, ...) means it is up."""
     rc, out = th.run(["test-runner-status", "--json"], timeout=30)
     if rc != 0:
         return None, _last_line(out)
@@ -32,7 +124,6 @@ def probe(th: ThCli) -> Tuple[Optional[str], str]:
 def wait_for_backend(th: ThCli, wait_s: int = 0, interval: int = 3, notify: Optional[Callable[[str], None]] = None,
                      sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.time
                      ) -> Tuple[Optional[str], str]:
-    """Probe once, and keep probing for up to `wait_s` seconds (a backend that was just restarted needs a while)."""
     deadline = clock() + wait_s
     state, why = probe(th)
     if state is None and wait_s > 0 and notify:
@@ -41,12 +132,3 @@ def wait_for_backend(th: ThCli, wait_s: int = 0, interval: int = 3, notify: Opti
         sleep(min(interval, max(0.0, deadline - clock())))
         state, why = probe(th)
     return state, why
-
-
-def doctor_summary(th: ThCli, lines: int = 18) -> str:
-    """Output of `th-cli doctor` (read-only; it checks the API and the backend/frontend/db/proxy containers), or ''
-    if it is not available."""
-    rc, out = th.run(["doctor"], timeout=60)
-    if rc in (124, 127) or not out.strip():
-        return ""
-    return "\n".join(out.strip().splitlines()[-lines:])
