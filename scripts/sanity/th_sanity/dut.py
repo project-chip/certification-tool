@@ -111,8 +111,13 @@ class DutManager:
         if fresh and wipe:
             subprocess.run(f"rm -rf {wipe}", shell=True, check=False)
         binary = os.path.join(self.apps_dir, prof["binary"])
+        if os.path.isdir(binary):  # a directory passes os.access(X_OK), and then fails to start with a confusing error
+            raise DutError(f"DUT binary path is a directory, not an executable: {binary} "
+                           f"(the executable is probably inside it; point apps_dir or the profile's binary at it)")
+        if not os.path.isfile(binary):
+            raise DutError(f"DUT binary not found: {binary}")
         if not os.access(binary, os.X_OK):
-            raise DutError(f"DUT binary not found or not executable: {binary}")
+            raise DutError(f"DUT binary is not executable: {binary} (chmod +x it)")
         target = log_dir or self.log_dir  # the step folder, so the DUT log sits next to the step's transcript
         os.makedirs(target, exist_ok=True)
         self.log_path = os.path.join(target, "dut.log")

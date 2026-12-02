@@ -313,6 +313,26 @@ class Dut(unittest.TestCase):
         text = "  101 /sbin/init splash\n 2002 ./chip-all-clusters-app --wifi\nnot a row\n"
         self.assertEqual(parse_ps(text), [(101, "/sbin/init splash"), (2002, "./chip-all-clusters-app --wifi")])
 
+    def test_a_directory_with_the_binarys_name_is_reported_as_such(self):
+        os.makedirs(os.path.join(self.apps, self.NAME))
+        with self.assertRaises(DutError) as cm:
+            self.manager().start("d")
+        self.assertIn("is a directory", str(cm.exception))
+        self.assertIn(self.NAME, str(cm.exception))
+
+    def test_a_file_without_the_execute_bit_is_reported_as_such(self):
+        path = os.path.join(self.apps, self.NAME)
+        open(path, "w").write("#!/bin/bash\n")
+        os.chmod(path, 0o644)
+        with self.assertRaises(DutError) as cm:
+            self.manager().start("d")
+        self.assertIn("not executable", str(cm.exception))
+
+    def test_a_missing_binary_says_not_found(self):
+        with self.assertRaises(DutError) as cm:
+            self.manager().start("d")
+        self.assertIn("not found", str(cm.exception))
+
     def test_missing_binary_and_unknown_profile(self):
         m = self.manager()
         with self.assertRaises(DutError):
