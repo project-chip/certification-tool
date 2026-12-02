@@ -405,6 +405,66 @@ class TestHarnessVersion(unittest.TestCase):
         self.assertFalse(label_matches("", th))
 
 
+class BackendProbe(unittest.TestCase):
+    def th(self, rc, out):
+        th = FakeTh()
+        th.handler = lambda a: (rc, out) if a[:2] == ["test-runner-status", "--json"] else (0, "")
+        return th
+
+    def test_any_runner_state_means_the_backend_is_up(self):
+        from th_sanity.backend import probe
+        for raw, want in (("TestRunnerState.IDLE", "idle"), ("running", "running"), ("TestRunnerState.LOADING", "loading")):
+            self.assertEqual(probe(self.th(0, '{"state": "%s", "test_run_execution_id": null}' % raw)), (want, ""))
+
+    def test_a_failure_reports_the_last_line_of_the_error(self):
+        from th_sanity.backend import probe
+        out = "Traceback (most recent call last):\n  File x\nth_cli.exceptions.ResponseHandlingException: All connection attempts failed\n"
+        state, why = probe(self.th(1, out))
+        self.assertIsNone(state)
+        self.assertEqual(why, "th_cli.exceptions.ResponseHandlingException: All connection attempts failed")
+
+    def test_an_answer_without_a_state_is_not_a_running_backend(self):
+        from th_sanity.backend import probe
+        for out in ("", "no json here", '{"detail": "bad gateway"}'):
+            state, why = probe(self.th(0, out))
+            self.assertIsNone(state, out)
+            self.assertIn("without a test runner state", why)
+
+    def test_a_backend_that_comes_up_during_the_wait_is_accepted(self):
+        from th_sanity.backend import wait_for_backend
+        answers = iter([(1, "down"), (1, "down"), (0, '{"state": "idle"}')])
+        th = FakeTh()
+        th.handler = lambda a: next(answers) if a[0] == "test-runner-status" else (0, "")
+        clock = {"t": 0.0}
+        notes = []
+        state, _ = wait_for_backend(th, wait_s=30, interval=3, notify=notes.append,
+                                    sleep=lambda s: clock.__setitem__("t", clock["t"] + s), clock=lambda: clock["t"])
+        self.assertEqual(state, "idle")
+        self.assertEqual(len(notes), 1)  # told once, not on every retry
+        self.assertEqual(clock["t"], 6.0)
+
+    def test_the_wait_ends_at_the_deadline_and_zero_means_a_single_probe(self):
+        from th_sanity.backend import wait_for_backend
+        th = self.th(1, "down")
+        clock = {"t": 0.0}
+        state, why = wait_for_backend(th, wait_s=10, interval=4, sleep=lambda s: clock.__setitem__("t", clock["t"] + s),
+                                      clock=lambda: clock["t"])
+        self.assertEqual((state, why, clock["t"]), (None, "down", 10.0))
+        probes = lambda: sum(1 for c in th.calls if c[0] == "test-runner-status")
+        before = probes()
+        wait_for_backend(th, wait_s=0, sleep=lambda s: self.fail("must not sleep"))
+        self.assertEqual(probes() - before, 1)
+
+    def test_doctor_output_is_trimmed_and_unavailable_doctor_gives_nothing(self):
+        from th_sanity.backend import doctor_summary
+        th = FakeTh()
+        th.handler = lambda a: (1, "\n".join(f"line {i}" for i in range(40)))
+        text = doctor_summary(th, lines=5)
+        self.assertEqual(text.splitlines(), [f"line {i}" for i in range(35, 40)])
+        th.handler = lambda a: (127, "th-cli not found")
+        self.assertEqual(doctor_summary(th), "")
+
+
 class ResultsVerdict(unittest.TestCase):
     def test_not_run_without_an_exclusion_is_no_go(self):
         r = Results()

@@ -29,6 +29,7 @@ from typing import List, Optional, Tuple
 
 from . import console
 from .console import paint
+from .backend import doctor_summary, wait_for_backend
 from .dut import DutError
 from .lock import LockHeld, acquire_lock
 from .versions import describe, label_matches, parse_versions
@@ -94,6 +95,9 @@ def build_parser(default_manifest: str) -> argparse.ArgumentParser:
     ap.add_argument("--keep-project", choices=["auto", "always", "never"], default="auto",
                     help="keep the throwaway project after the run so failing commands can be re-run against it "
                          "(auto = only when the run did not end GO; the next run's pre-flight deletes it)")
+    ap.add_argument("--wait-backend", type=int, default=0, metavar="SECONDS",
+                    help="keep checking for up to this long when the backend is not reachable yet (e.g. just restarted); "
+                         "default 0 = refuse at once")
     ap.add_argument("--no-preclean", action="store_true", help="do not delete leftover sanity projects from earlier sessions")
     ap.add_argument("--color", choices=["auto", "always", "never"], default="auto",
                     help="colored output (auto = only on a terminal and when NO_COLOR is not set)")
@@ -126,6 +130,18 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if known[sid].get("depends_on"):
                     queue.append(known[sid]["depends_on"])
         s.only = chosen
+
+    # Every step talks to the TH through th-cli. With the backend down they would all fail one by one.
+    state, why = wait_for_backend(s.th, a.wait_backend, notify=console.note)
+    if state is None:
+        print(paint(" The TH backend is not reachable, so nothing was started.", "bold", "yellow"), file=sys.stderr)
+        print(f"   th-cli said: {why}", file=sys.stderr)
+        diagnosis = doctor_summary(s.th)
+        if diagnosis:
+            print("\n   `th-cli doctor` reports:\n" + "\n".join("     " + ln for ln in diagnosis.splitlines()) + "\n", file=sys.stderr)
+        print(" Start the TH (./scripts/start.sh) and check it with `th-cli doctor`. If it is still starting, rerun with\n"
+              " --wait-backend 120. Nothing was changed.", file=sys.stderr)
+        return 2
 
     if a.list_suites:
         if not coverage.load_live(s):

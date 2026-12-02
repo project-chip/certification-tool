@@ -25,9 +25,10 @@ class StartupSafety(unittest.TestCase):
             json.dump({"dut_profiles": {"d": {"binary": NAME, "wipe": ""}}, "apps_dir": self.tmp, "suites": []}, f)
         self.out = os.path.join(self.tmp, "out")
         # main() takes a real per-host lock; several calls in one process would collide with each other
-        patcher = mock.patch.object(cli, "acquire_lock", return_value=mock.Mock())
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for target, value in (("acquire_lock", mock.Mock()), ("wait_for_backend", ("idle", ""))):
+            patcher = mock.patch.object(cli, target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def main(self, *args, running=None, after=None):
         """Run cli.main with the process list scripted: `running` at startup, `after` once it was asked to stop."""
@@ -219,6 +220,68 @@ class StartupSafety(unittest.TestCase):
             code, _, err = self.main(running=[])
         self.assertEqual(code, 2)
         self.assertIn("--yes", err)
+
+
+class BackendDown(unittest.TestCase):
+    """The backend is checked before anything else: one clear refusal instead of a dozen failing steps."""
+
+    # last line of the real failure output when the backend is stopped
+    REAL_ERROR = ("Traceback (most recent call last):\n  File \"x.py\", line 1\n"
+                  "th_cli.api_lib_autogen.exceptions.ResponseHandlingException: Error handling response: All connection attempts failed\n")
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.manifest = os.path.join(self.tmp, "manifest.json")
+        json.dump({"dut_profiles": {"d": {"binary": NAME, "wipe": ""}}, "apps_dir": self.tmp, "suites": []},
+                  open(self.manifest, "w"))
+        self.out = os.path.join(self.tmp, "out")
+        self.calls = []
+
+    def main(self, *args, status=(1, None), doctor=(1, "backend container is not running")):
+        def run(_self, argv, timeout=120, env=None):
+            self.calls.append(list(argv))
+            if argv[:2] == ["test-runner-status", "--json"]:
+                return (status[0], status[1] if status[1] is not None else self.REAL_ERROR)
+            if argv == ["doctor"]:
+                return doctor
+            return 0, ""
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err), mock.patch.object(ThCli, "run", run), \
+                mock.patch.object(cli, "acquire_lock", side_effect=AssertionError("must not get that far")), \
+                mock.patch.object(DutManager, "find_running", side_effect=AssertionError("must not get that far")):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--color", "never", *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_stopped_backend_is_one_refusal_and_nothing_else_runs(self):
+        code, out, err = self.main()
+        self.assertEqual(code, 2)
+        self.assertIn("The TH backend is not reachable, so nothing was started", err)
+        self.assertIn("All connection attempts failed", err)       # what th-cli said
+        self.assertIn("th-cli doctor", err)
+        self.assertIn("backend container is not running", err)      # the doctor's own diagnosis
+        self.assertIn("--wait-backend 120", err)
+        self.assertIn("Nothing was changed", err)
+        self.assertFalse(os.path.exists(self.out))
+        self.assertEqual([c[0] for c in self.calls], ["test-runner-status", "doctor"])  # no project, no cleanup, no version
+
+    def test_dry_run_and_list_suites_are_refused_the_same_way(self):
+        for flag in ("--dry-run", "--list-suites"):
+            self.calls.clear()
+            code, _, err = self.main(flag)
+            self.assertEqual(code, 2, flag)
+            self.assertIn("not reachable", err, flag)
+
+    def test_no_doctor_output_is_not_an_error(self):
+        code, _, err = self.main(doctor=(127, "th-cli not found"))
+        self.assertEqual(code, 2)
+        self.assertNotIn("`th-cli doctor` reports", err)
+
+    def test_the_wait_option_is_forwarded(self):
+        seen = {}
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                mock.patch.object(cli, "wait_for_backend", side_effect=lambda th, wait, notify=None: seen.update(wait=wait) or (None, "x")):
+            cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--wait-backend", "90"])
+        self.assertEqual(seen["wait"], 90)
 
 
 if __name__ == "__main__":
