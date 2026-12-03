@@ -45,6 +45,13 @@ def qr_discriminator(qr: str) -> int:
     return decode_qr(qr)["discriminator"]
 
 
+def current_prompt(pending: str) -> str:
+    """The prompt being asked now: what follows the last '=====' line. Text rules must be matched against this and not
+    against everything printed since the last answer, which also holds step descriptions that may mention the same words
+    (TC-DD-1.1 step 2.a says 'QR code payload', so the QR rule also matched the discriminator prompt)."""
+    return re.split(r"(?m)^=+\s*$", pending)[-1]
+
+
 def answer_for(block: str, rules: List[dict]) -> Optional[str]:
     """Option number for the first rule whose `match` hits the prompt and whose `choose` hits an option label."""
     opts = re.findall(r"(?m)^\s*(\d+)\s*[:=\-\)]?\s+(.+?)\s*$", block)
@@ -134,7 +141,7 @@ class PromptDriver:
                             since_answer = len(buf)
                         elif TEXT_PROMPT.search(pending):
                             ans = next((self.resolve_text(r_["value"]) for r_ in (text_rules or [])
-                                        if re.search(r_["match"], pending)), None)
+                                        if re.search(r_["match"], current_prompt(pending))), None)
                             if ans is None:
                                 why = "UNHANDLED TEXT PROMPT (no text_answers rule matched, or its value could " \
                                       "not be resolved). The prompt was:\n" + "\n".join(pending.splitlines()[-8:])

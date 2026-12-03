@@ -123,6 +123,8 @@ class DutManager:
         self.log_path = os.path.join(target, "dut.log")
         self.last_command = " ".join(shlex.quote(p) for p in [binary, *prof.get("args", [])])
         with open(self.log_path, "w") as log:  # the child keeps its own copy of the descriptor
+            log.write(f"$ {self.last_command}\n")  # first line: the command, so the log says what produced it
+            log.flush()
             self.proc = subprocess.Popen(
                 [binary, *prof.get("args", [])], cwd=self.apps_dir, stdout=log, stderr=subprocess.STDOUT
             )

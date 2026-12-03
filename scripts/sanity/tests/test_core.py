@@ -150,6 +150,22 @@ class Driver(unittest.TestCase):
         self.assertEqual(why, "")
         self.assertIn("QR=MT:-24J0AFN00KA0648G00 DISC=0xf00", out)
 
+    def test_text_rules_match_the_current_prompt_not_earlier_step_text(self):
+        """Real TC-DD-1.1: step 2.a prints 'QR code payload' between the two prompts, which made the QR rule answer the
+        discriminator prompt with the QR code."""
+        dut_log = os.path.join(self.tmp, "dut.log")
+        with open(dut_log, "w") as f:
+            f.write("SetupQRCode: [MT:-24J0AFN00KA0648G00]\n")
+        self.dut.log_path = dut_log
+        body = ('printf "=====\nPlease enter the QR code payload\n  Hint: MT:X\nEnter value: "; read a; '
+                'printf "=====\n- Verify the QR code payload version is 000 [PASSED]\n'
+                '=====\nPlease enter 12-bit discriminator from the device advertisement\n  Hint: 0xF00\nEnter value: "; '
+                'read b; echo "QR=$a DISC=$b"')
+        rules = [{"match": "QR code payload", "value": "@dut_qr"}, {"match": "12-bit discriminator", "value": "@qr_disc"}]
+        out, _, why = self.driver.run(self.script(body), [], 20, idle=5, text_rules=rules)
+        self.assertEqual(why, "")
+        self.assertIn("QR=MT:-24J0AFN00KA0648G00 DISC=0xf00", out)
+
     def test_text_prompt_with_unresolvable_token_stops_the_run(self):
         self.dut.log_path = os.path.join(self.tmp, "missing.log")
         body = 'printf "Please enter the QR code payload\\nEnter value: "; sleep 30'
@@ -228,6 +244,18 @@ class Dut(unittest.TestCase):
         try:
             m.start("d", fresh=True, log_dir=step)
             self.assertEqual(m.log_path, os.path.join(step, "dut.log"))
+        finally:
+            m.stop()
+
+    def test_log_starts_with_the_command_that_started_the_dut(self):
+        self.binary('echo "mDNS service published: _matterc._udp"; sleep 30')
+        m = self.manager()
+        try:
+            m.start("d", fresh=True, log_dir=self.logs)
+            with open(m.log_path) as f:
+                lines = f.read().splitlines()
+            self.assertEqual(lines[0], f"$ {m.last_command}")
+            self.assertIn("mDNS service published", "\n".join(lines[1:]))  # the app's own output follows
         finally:
             m.stop()
 
