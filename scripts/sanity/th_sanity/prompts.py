@@ -124,17 +124,24 @@ class PromptDriver:
         """Returns (output, exit code, reason). A non-empty reason means the run did not end by itself
         (unhandled prompt, timeout, idle); the backend run is then aborted so the next step is not blocked."""
         master, slave = pty.openpty()
-        proc = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave, close_fds=True)
-        os.close(slave)
-        tfile = open(transcript, "w") if transcript else None
-        if tfile:  # first line: the command that was run; then notes such as how the DUT was started
-            tfile.write(f"$ {shell_join(args)}\n" + "".join(f"# {n}\n" for n in (transcript_notes or [])) + "\n")
-            tfile.flush()
+        try:
+            proc = subprocess.Popen(args, stdin=slave, stdout=slave, stderr=slave, close_fds=True)
+        except BaseException:  # nothing was started: do not leak the pty
+            os.close(master)
+            raise
+        finally:
+            os.close(slave)
+        tfile = None
         buf, since_answer = "", 0
         start = last = beat = time.time()
         why, clean = "", False
         cli_log, cli_log_size = None, -1
-        try:
+        try:  # everything after the child started is inside the cleanup scope, so a failing transcript cannot leak it
+            if transcript:
+                tfile = open(transcript, "w")
+                # first line: the command that was run; then notes such as how the DUT was started
+                tfile.write(f"$ {shell_join(args)}\n" + "".join(f"# {n}\n" for n in (transcript_notes or [])) + "\n")
+                tfile.flush()
             while True:
                 r, _, _ = select.select([master], [], [], 1.0)
                 eof = False
@@ -175,7 +182,7 @@ class PromptDriver:
                                 why = self.controller_commands(action.get("before", []), buf)
                                 if why:
                                     break
-                            num = answer_for(pending, rules)
+                            num = answer_for(current_prompt(pending), rules)  # not the step text printed before it
                             if num is None:
                                 upto = pending[:pending.index(PROMPT_TRIGGER) + len(PROMPT_TRIGGER)]
                                 why = "UNHANDLED PROMPT (no answer rule matched). The prompt was:\n" + \

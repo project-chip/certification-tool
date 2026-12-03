@@ -65,6 +65,32 @@ class Preclean(unittest.TestCase):
         self.assertEqual([c[3] for c in s.th.calls if c[:2] == ["project", "delete"]], ["12", "11"])
 
 
+class ImportedProjects(unittest.TestCase):
+    def test_only_the_imported_sanity_project_is_ours_not_one_another_client_created_meanwhile(self):
+        th = FakeTh()
+        state = {"name": None, "imported": False}
+
+        def handler(a):
+            if a[:2] == ["project", "create"]:
+                state["name"] = a[a.index("-n") + 1]
+                return 0, "created"
+            if a[:2] == ["project", "list"]:
+                name = state["name"] or "sanity-harness-1795802500"
+                rows = [{"id": 1, "name": "Production"}, {"id": 50, "name": name}]
+                if state["imported"]:  # the import, and a project somebody else created at the same moment
+                    rows += [{"id": 51, "name": name + "-renamed"}, {"id": 52, "name": "Colleague project"}]
+                return 0, js(rows)
+            if a[:2] == ["project", "import"]:
+                state["imported"] = True
+            if a[:2] == ["test-runner-status", "--json"]:
+                return 0, js({"state": "idle"})
+            return 0, ""
+        th.handler = handler
+        s = make_session(th=th)
+        cli_commands.run(s)
+        self.assertEqual(s.extra_projects, [51])  # 52 is never ours to delete
+
+
 class CliCommands(unittest.TestCase):
     def runner(self, state):
         th = FakeTh()
@@ -228,6 +254,8 @@ class Custom(unittest.TestCase):
                 self.rescans += 1
                 return 0, "rescanned"
             if a[:2] == ["available-tests", "--json"]:
+                if getattr(self, "listing_fails_after_removal", False) and self.rescans >= 2:
+                    return 1, "backend busy"
                 return 0, avail(loaded() if os.listdir(self.dst) else {"S": ["T"]})
             return 0, ""
         th.handler = handler
@@ -254,6 +282,17 @@ class Custom(unittest.TestCase):
         self.assertIn("(1 bytes)", placed["detail"])
         self.assertEqual({sid for sid in ids(s, PASS) if sid.endswith("-removed")}, {"custom-fa-removed", "custom-fb-removed", "custom-fc-removed"})
         self.assertEqual(s.exec_ids, {"custom-fa": 7})
+
+    def test_removal_is_not_reported_as_passed_when_the_suite_list_cannot_be_refreshed(self):
+        """The old listing is kept when the refresh fails; it says nothing about the removal."""
+        self.listing_fails_after_removal = True
+        s = self.session(lambda: {"S-custom": ["TC_A-custom", "TC_B-custom"]})
+        with mock.patch.object(custom, "run_test", return_value=7):
+            custom.run(s)
+        for fid in ("fa", "fb", "fc"):
+            self.assertEqual(status_of(s, f"custom-{fid}-removed"), FAIL, fid)
+        self.assertIn("UNVERIFIED", next(x for x in s.results.steps if x["id"] == "custom-fa-removed")["detail"])
+        self.assertEqual(os.listdir(self.dst), [])  # the files themselves were still removed
 
     def test_id_identical_to_the_sdk_test_is_not_run(self):
         s = self.session(lambda: {"S-custom": ["TC_A", "TC_B-custom"]})  # same id as the SDK test
@@ -288,7 +327,7 @@ class Custom(unittest.TestCase):
 
 
 class Executions(unittest.TestCase):
-    def session(self, new_state="TestStateEnum.PASSED", create=True, dut_error=None):
+    def session(self, new_state="TestStateEnum.PASSED", create=True, dut_error=None, unreadable=False):
         th = FakeTh()
         s = make_session(th=th, dut=FakeDut(error=dut_error), suites=[{"id": "y", "suite": "S", "test": "T", "dut": "d"}])
         s.exec_ids, s.exec_meta = {"y": 36}, {"y": s.m["suites"][0]}
@@ -298,6 +337,8 @@ class Executions(unittest.TestCase):
             if a[:3] == ["test-run-execution", "list", "--json"] or a[:2] == ["test-run-execution", "list"] and "--all" in a:
                 rows = [{"id": 36, "state": "TestStateEnum.PASSED"}] + ([{"id": 44, "state": new_state}] if ran["v"] and create else [])
                 return 0, js(rows)
+            if unreadable and a[:3] == ["test-run-execution", "list", "-i"]:
+                return 1, "boom"
             if a[:4] == ["test-run-execution", "list", "-i", "36"]:
                 return 0, js({"id": 36, "state": "TestStateEnum.PASSED"})
             if a[:4] == ["test-run-execution", "list", "-i", "44"]:
@@ -327,6 +368,12 @@ class Executions(unittest.TestCase):
 
     def test_repeat_fails_on_a_different_outcome(self):
         self.assertEqual(status_of(self.repeat(new_state="TestStateEnum.FAILED"), "execution-repeat"), FAIL)
+
+    def test_repeat_fails_when_the_final_states_cannot_be_read(self):
+        """Two unreadable states used to compare equal (None == None) and the repeat passed."""
+        s = self.repeat(unreadable=True)
+        self.assertEqual(status_of(s, "execution-repeat"), FAIL)
+        self.assertIn("unverified", s.results.steps[0]["detail"])
 
     def test_repeat_fails_when_nothing_new_was_created(self):
         self.assertEqual(status_of(self.repeat(create=False), "execution-repeat"), FAIL)

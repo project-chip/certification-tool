@@ -7,6 +7,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 import fakes  # noqa: F401  (sets sys.path)
+from test_core import VERSION_OUTPUT
 from th_sanity import cli
 from th_sanity.backend import Containers
 from th_sanity.dut import DutError, DutManager
@@ -43,8 +44,8 @@ class StartupSafety(unittest.TestCase):
                 mock.patch.object(cli, "PHASES", []), mock.patch.object(cli.preclean, "preclean"), \
                 mock.patch.object(DutManager, "find_running", find_running), \
                 mock.patch.object(DutManager, "stop") as stop, \
-                mock.patch.object(ThCli, "run", return_value=(0, "")):
-            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--version-label", "t", "--color", "never", *args])
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--version-label", "v2.16-beta3", "--color", "never", *args])
         self.stop = stop
         return code, out.getvalue(), err.getvalue()
 
@@ -106,10 +107,81 @@ class StartupSafety(unittest.TestCase):
         code, _, report = self.run_main(VERSION_OUTPUT)
         self.assertEqual((code, report["version"]), (0, "v2.16-beta3+winter2026"))
 
-    def test_an_unreadable_version_does_not_fail_a_labelled_run(self):
+    def test_an_unreadable_th_version_fails_the_run_because_the_label_cannot_be_verified(self):
         code, _, report = self.run_main("", "--version-label", "v2.17-beta1")
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 1)
         self.assertEqual(report["th_versions"], {})
+        step = next(s for s in report["steps"] if s["id"] == "th-version-readable")
+        self.assertEqual(step["status"], "FAIL")
+        self.assertIn("v2.17-beta1", step["detail"])
+
+    def test_a_failing_version_command_fails_the_run_even_without_a_label(self):
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()), \
+                mock.patch.object(cli, "PHASES", []), mock.patch.object(cli.preclean, "preclean"), \
+                mock.patch.object(DutManager, "find_running", return_value=[]), \
+                mock.patch.object(ThCli, "run", return_value=(1, "connection refused")):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--color", "never"])
+        report = json.load(open(os.path.join(self.out, sorted(os.listdir(self.out))[-1], "report.json")))
+        self.assertEqual(code, 1)
+        self.assertIn("failed (rc=1)", next(s for s in report["steps"] if s["id"] == "th-version-readable")["detail"])
+
+    def test_a_phase_that_crashes_still_writes_the_report_with_a_failure(self):
+        def crash(_s):
+            raise PermissionError("[Errno 13] Permission denied: '/custom/Test_TC_X.yaml'")
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                mock.patch.object(cli, "PHASES", [("cli", "CLI commands", crash)]), mock.patch.object(cli.preclean, "preclean"), \
+                mock.patch.object(cli.preclean, "final_cleanup") as cleanup, \
+                mock.patch.object(DutManager, "find_running", return_value=[]), \
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--color", "never"])
+        report = json.load(open(os.path.join(self.out, sorted(os.listdir(self.out))[-1], "report.json")))
+        step = next(s for s in report["steps"] if s["id"] == "harness-exception")
+        self.assertEqual((code, step["status"]), (1, "FAIL"))
+        self.assertIn("PermissionError", step["detail"])
+        cleanup.assert_called_once()  # and the cleanup still ran
+
+    def test_a_cleanup_that_crashes_does_not_cost_the_report(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                mock.patch.object(cli, "PHASES", []), mock.patch.object(cli.preclean, "preclean"), \
+                mock.patch.object(cli.preclean, "final_cleanup", side_effect=OSError("disk gone")), \
+                mock.patch.object(DutManager, "find_running", return_value=[]), \
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--color", "never"])
+        report = json.load(open(os.path.join(self.out, sorted(os.listdir(self.out))[-1], "report.json")))
+        self.assertEqual(code, 1)
+        self.assertIn("cleanup-failed", [s["id"] for s in report["steps"]])
+
+    def test_a_busy_test_engine_is_refused_so_the_final_cleanup_cannot_cancel_someone_elses_test(self):
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err), \
+                mock.patch.object(cli, "PHASES", []), mock.patch.object(cli.preclean, "preclean"), \
+                mock.patch.object(cli.preclean, "final_cleanup") as cleanup, \
+                mock.patch.object(DutManager, "find_running", return_value=[]), \
+                mock.patch.object(ThCli, "runner_state", return_value="running"):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--color", "never"])
+        self.assertEqual(code, 2)
+        self.assertIn("not idle (state: running)", err.getvalue())
+        cleanup.assert_not_called()
+
+    def test_a_dry_run_does_not_care_whether_the_engine_is_busy(self):
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                mock.patch.object(cli, "PHASES", []), mock.patch.object(cli.preclean, "preclean"), \
+                mock.patch.object(DutManager, "find_running", return_value=[]), \
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)), \
+                mock.patch.object(ThCli, "runner_state", return_value="running"):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--dry-run", "--color", "never"])
+        self.assertEqual(code, 0)
+
+    def test_a_lock_file_that_cannot_be_opened_is_a_clean_refusal(self):
+        from th_sanity.lock import LockError
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()), \
+                mock.patch.object(cli, "acquire_lock", side_effect=LockError("cannot open the lock file /tmp/th-sanity.lock")), \
+                mock.patch.object(DutManager, "find_running", return_value=[]):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes"])
+        self.assertEqual(code, 2)
+        self.assertIn("cannot open the lock file", err.getvalue())
 
     def test_only_rejects_unknown_ids_and_lists_the_valid_ones(self):
         err = io.StringIO()
@@ -127,7 +199,7 @@ class StartupSafety(unittest.TestCase):
         json.dump(m, open(self.manifest, "w"))
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
                 mock.patch.object(cli.preclean, "preclean"), mock.patch.object(DutManager, "find_running", return_value=[]), \
-                mock.patch.object(ThCli, "run", return_value=(0, "")), \
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)), \
                 mock.patch.object(cli.cli_commands, "create_project",
                                   side_effect=lambda s: (seen.setdefault("project", True), setattr(s, "project_id", 1))), \
                 mock.patch.object(cli.suites, "run", side_effect=lambda s: seen.setdefault("only", set(s.only))):
@@ -162,7 +234,7 @@ class StartupSafety(unittest.TestCase):
         ran = []
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
                 mock.patch.object(cli.preclean, "preclean"), mock.patch.object(DutManager, "find_running", return_value=[]), \
-                mock.patch.object(ThCli, "run", return_value=(0, "")), \
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)), \
                 mock.patch.object(cli.cli_commands, "run", side_effect=lambda s: ran.append("cli")), \
                 mock.patch.object(cli.custom, "run", side_effect=lambda s: ran.append("custom")), \
                 mock.patch.object(cli.suites, "run", side_effect=lambda s: ran.append("suites")):
@@ -183,7 +255,7 @@ class StartupSafety(unittest.TestCase):
         ran = []
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
                 mock.patch.object(cli.preclean, "preclean"), mock.patch.object(DutManager, "find_running", return_value=[]), \
-                mock.patch.object(ThCli, "run", return_value=(0, "")), \
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)), \
                 mock.patch.object(cli.cli_commands, "create_project"), \
                 mock.patch.object(cli.suites, "run", side_effect=lambda s: ran.append(1)):
             cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--only", "a", "--color", "never"])
@@ -205,7 +277,7 @@ class StartupSafety(unittest.TestCase):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
                 mock.patch.object(cli, "acquire_lock", side_effect=AssertionError("lock must not be taken")), \
                 mock.patch.object(cli, "PHASES", []), mock.patch.object(cli.preclean, "preclean"), \
-                mock.patch.object(ThCli, "run", return_value=(0, "")):
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)):
             self.assertEqual(cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--dry-run"]), 0)
 
     def test_keep_project_flag_reaches_the_cleanup(self):
@@ -214,7 +286,7 @@ class StartupSafety(unittest.TestCase):
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "PHASES", []), \
                 mock.patch.object(cli.preclean, "preclean"), mock.patch.object(DutManager, "find_running", return_value=[]), \
                 mock.patch.object(cli.preclean, "final_cleanup", side_effect=lambda s, keep: seen.setdefault("keep", keep)), \
-                mock.patch.object(ThCli, "run", return_value=(0, "")):
+                mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)):
             cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes"])
             cli.main(["--manifest", self.manifest, "--out-dir", self.out + "2", "--yes", "--keep-project", "always"])
         self.assertEqual(seen["keep"], "auto")  # first call wins in setdefault: the default is auto
@@ -365,7 +437,7 @@ class StopsWhenTheApiDoesNotAnswer(unittest.TestCase):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
                 mock.patch.object(cli, "PHASES", [("cli", "CLI commands", stop)]), mock.patch.object(cli.preclean, "preclean"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "wait_for_containers", return_value=Containers(usable=True)), \
-                mock.patch.object(DutManager, "find_running", return_value=[]), mock.patch.object(ThCli, "run", return_value=(0, "")):
+                mock.patch.object(DutManager, "find_running", return_value=[]), mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)):
             code = cli.main(["--manifest", manifest, "--out-dir", os.path.join(tmp, "o"), "--yes", "--color", "never", "--live", "never"])
         self.assertEqual(code, 1)
         report = json.load(open(os.path.join(tmp, "o", sorted(os.listdir(os.path.join(tmp, "o")))[-1], "report.json")))

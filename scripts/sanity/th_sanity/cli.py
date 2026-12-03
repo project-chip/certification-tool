@@ -26,13 +26,14 @@ import json
 import os
 import re
 import sys
+import traceback
 from typing import List, Optional, Tuple
 
 from . import console
 from .console import LiveStatus, paint
 from .backend import none_running, wait_for_backend, wait_for_containers
 from .dut import DutError
-from .lock import LockHeld, acquire_lock
+from .lock import LockError, acquire_lock
 from .versions import describe, label_matches, parse_versions
 from .phases import abort, cli_commands, coverage, custom, executions, preclean, suites
 from .report import write_report
@@ -218,7 +219,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not a.dry_run:
         try:
             s.lock = acquire_lock()
-        except LockHeld as e:
+        except LockError as e:
             print(f" {e}. Nothing was changed.", file=sys.stderr)
             return 2
 
@@ -236,6 +237,16 @@ def main(argv: Optional[List[str]] = None) -> int:
               " Nothing was changed.", file=sys.stderr)
         return 2
 
+    # The final cleanup aborts whatever test is running. That must only ever be a run of this harness, so start only
+    # when the test engine is idle (a test someone else started would be cancelled at the end).
+    if not a.dry_run:
+        state = s.th.runner_state()
+        if state not in (None, "idle"):  # None: unreadable; phase 1 reports that, it is not a reason to refuse here
+            print(paint(f" The test engine is not idle (state: {state}), so nothing was started.", "bold", "yellow"), file=sys.stderr)
+            print(" A test run is in progress or loading. Wait for it to finish, or stop it with `th-cli abort-testing`;\n"
+                  " the harness would cancel it at the end of its own run. Nothing was changed.", file=sys.stderr)
+            return 2
+
     # Dry run only reads, so an open UI cannot interfere and no confirmation is needed.
     if not a.dry_run and not a.yes:
         if not sys.stdin.isatty():
@@ -247,7 +258,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
 
     # The TH under test, as the TH itself reports it. A label is only a name; it must not claim another version.
-    s.versions = parse_versions(s.th.run(["--version"])[1])
+    version_rc, version_out = s.th.run(["--version"])
+    s.versions = parse_versions(version_out)
     version = a.version_label or s.versions.get("th", "unknown")
     print(f"\n TH under test: {paint(describe(s.versions), 'bold')}" + (f"   (label: {a.version_label})" if a.version_label else ""))
     live = None
@@ -258,7 +270,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         if existing:
             preclean.stop_existing_dut(s, existing)
-        if a.version_label and "th" in s.versions and not label_matches(a.version_label, s.versions["th"]):
+        if version_rc != 0 or "th" not in s.versions:
+            # without the TH's own version nothing can say which build this report is about
+            s.record("th-version-readable", "harness", FAIL,
+                     f"`th-cli --version` {'failed (rc=' + str(version_rc) + ')' if version_rc != 0 else 'did not report the TH version'}; "
+                     "the TH under test is unknown" + (f" and the label {a.version_label!r} cannot be verified" if a.version_label else "")
+                     + f"\n{version_out.strip()[-300:]}")
+        elif a.version_label and not label_matches(a.version_label, s.versions["th"]):
             s.record("th-version-matches-label", "harness", FAIL,
                      f"the label says {a.version_label!r} but the TH under test reports {s.versions['th']!r}. "
                      "Either the label is wrong or the wrong TH build is deployed; this report would be mislabelled")
@@ -278,6 +296,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         s.record("remaining-steps-not-run", "harness", NOT_RUN, str(stop))
     except KeyboardInterrupt:
         s.record("interrupted", "harness", FAIL, "interrupted by user")
+    except Exception as e:  # a phase crashed (e.g. a custom folder that cannot be written): keep what was collected
+        s.results.end_phase()
+        s.record("harness-exception", "harness", FAIL,
+                 f"{type(e).__name__}: {e}\n" + "".join(traceback.format_exc().splitlines(True)[-6:]))
     finally:
         try:
             if not a.dry_run:  # dry run must never kill a DUT app the user is running
@@ -285,6 +307,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     preclean.final_cleanup(s, keep=a.keep_project)
                 except KeyboardInterrupt:
                     print("cleanup interrupted; writing report anyway", flush=True)
+                except Exception as e:  # cleanup problems must not cost the report either
+                    s.record("cleanup-failed", "harness", FAIL, f"{type(e).__name__}: {e}")
         finally:
             if live:
                 live.stop()  # restore the terminal before the summary is printed

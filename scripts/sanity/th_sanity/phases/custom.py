@@ -61,9 +61,13 @@ def run(s: Session) -> None:
                 os.remove(dest)
         if placed:
             s.cli_step("custom-rescan-remove", g, ["rescan-tests"], timeout=180)
-            coverage.load_live(s)
+            fresh = coverage.load_live(s)  # False: the old listing is kept, and it proves nothing about the removal
             for f, _ in placed:
-                left = find_custom(s.live, f["test"], f.get("expect_suite"))
+                left = find_custom(s.live, f["test"], f.get("expect_suite")) if fresh else None
+                if not fresh:
+                    s.record(f"custom-{f['id']}-removed", g, FAIL,
+                             "UNVERIFIED: the suite list could not be refreshed after the removal + rescan")
+                    continue
                 s.record(f"custom-{f['id']}-removed", g, PASS if not left else FAIL,
                          "custom variant gone after removal + rescan" if not left else f"{left[1]} STILL listed after removal + rescan")
 

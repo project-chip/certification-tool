@@ -28,7 +28,15 @@ def describe(versions: Dict[str, str]) -> str:
     return versions["th"] + (f" ({extra})" if extra else "")
 
 
+def _split(version: str) -> tuple:
+    """('2.17-beta1', 'spring2027') for 'v2.17-beta1+spring2027'; the build part is '' when there is none."""
+    core, _, build = version.strip().lower().lstrip("v").partition("+")
+    return core, build
+
+
 def label_matches(label: str, th_version: str) -> bool:
-    """A label such as 'v2.17-beta1' matches 'v2.17-beta1+spring2027'; 'v2.17-beta1' does not match 'v2.16-beta3+winter2026'."""
-    a, b = label.strip().lower().lstrip("v"), th_version.strip().lower().lstrip("v")
-    return bool(a) and (a in b or b in a)
+    """Does the label name the TH build? Whole components are compared, never substrings:
+    'v2.17-beta1' matches 'v2.17-beta1+spring2027' (the +build part may be left out of a label) but not
+    'v2.17-beta10+x', 'v2.1' or 'v2.16-beta3+winter2026'. A label that has a +build part must match it too."""
+    (lc, lb), (tc, tb) = _split(label), _split(th_version)
+    return bool(lc) and lc == tc and (not lb or lb == tb)

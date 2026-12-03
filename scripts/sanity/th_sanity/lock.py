@@ -12,13 +12,27 @@ from typing import IO
 LOCK_PATH = os.path.join(tempfile.gettempdir(), "th-sanity.lock")
 
 
-class LockHeld(RuntimeError):
+class LockError(RuntimeError):
+    """The lock could not be taken; the message says why and nothing was changed."""
+
+
+class LockHeld(LockError):
     """Another harness run holds the lock."""
 
 
 def acquire_lock(path: str = LOCK_PATH) -> IO[str]:
     """Take the lock or raise LockHeld naming the holder. Keep the returned file open; closing it releases the lock."""
-    fh = open(path, "a+")
+    try:
+        # One lock for the whole host, so every operator must be able to open it: not just the user who created it.
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+        try:
+            os.chmod(path, 0o666)  # the umask may have narrowed the mode at creation
+        except OSError:
+            pass  # not our file; opening it worked, which is what matters
+        fh = os.fdopen(fd, "a+")
+    except OSError as e:
+        raise LockError(f"cannot open the lock file {path} ({e.strerror or e}); it may belong to another user. "
+                        f"Remove it if no sanity run is in progress") from None
     try:
         fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:

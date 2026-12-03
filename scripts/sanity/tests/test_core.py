@@ -1,9 +1,11 @@
+import io
 import os
 import stat
 import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from fakes import FakeTh, make_session  # noqa: F401  (also sets sys.path)
 from th_sanity import prompts
@@ -92,6 +94,47 @@ class Driver(unittest.TestCase):
         self.assertTrue(self.th.called("abort-testing"))
         self.assertEqual(waited, [("idle", 7)])
         self.assertIn("still 'running' 7s after the abort", why)
+
+    def test_option_rules_match_the_prompt_being_asked_not_step_text_printed_before_it(self):
+        """A step description that happens to match a rule must not answer an unrelated prompt."""
+        body = ('printf "Step 1: the device is ready to continue [PASSED]\\n=====\\nWhich colour?\\n  1: Red\\n  2: Blue\\n'
+                'Please enter a number for an option above: "; read a; echo "ANSWER=$a"')
+        rules = [{"match": "ready to continue", "choose": "(?i)^blue$"}]
+        out, _, why = self.driver.run(self.script(body), rules, 20, idle=5)
+        self.assertTrue(why.startswith("UNHANDLED PROMPT"), why)
+        self.assertNotIn("ANSWER=", out)
+        rules = [{"match": "Which colour", "choose": "(?i)^blue$"}]  # a rule for the prompt itself still works
+        out, _, why = self.driver.run(self.script(body), rules, 20, idle=5)
+        self.assertEqual(why, "")
+        self.assertIn("ANSWER=2", out)
+
+    def test_nothing_leaks_when_the_child_cannot_be_started(self):
+        fds = []
+        real = prompts.pty.openpty
+        prompts.pty.openpty = lambda: fds.extend(real()) or tuple(fds[-2:])
+        try:
+            with self.assertRaises(OSError):
+                self.driver.run(["/nonexistent/th-cli"], [], 5)
+        finally:
+            prompts.pty.openpty = real
+        for fd in fds:
+            with self.assertRaises(OSError, msg=f"fd {fd} is still open"):
+                os.fstat(fd)
+
+    def test_the_child_is_stopped_and_the_pty_closed_when_the_transcript_cannot_be_written(self):
+        started, fds = [], []
+        real_popen, real_open = prompts.subprocess.Popen, prompts.pty.openpty
+        prompts.subprocess.Popen = lambda *a, **k: started.append(real_popen(*a, **k)) or started[-1]
+        prompts.pty.openpty = lambda: fds.extend(real_open()) or tuple(fds[-2:])
+        try:
+            with self.assertRaises(OSError):
+                self.driver.run(self.script("sleep 30"), [], 5, transcript=os.path.join(self.tmp, "no-such-dir", "t.out"))
+        finally:
+            prompts.subprocess.Popen, prompts.pty.openpty = real_popen, real_open
+        self.assertIsNotNone(started[0].poll(), "the child is still running")
+        for fd in fds:
+            with self.assertRaises(OSError, msg=f"fd {fd} is still open"):
+                os.fstat(fd)
 
     def test_finished_run_returns_without_waiting_for_idle_timeout(self):
         out, rc, why = self.driver.run(self.script('echo "Results: 1 passed"; exit 0'), [], 20, idle=2)
@@ -444,6 +487,15 @@ class TestHarnessVersion(unittest.TestCase):
         self.assertTrue(label_matches("v2.17-beta1", "v2.17-beta1+spring2027"))
         self.assertFalse(label_matches("", th))
 
+    def test_a_label_is_compared_by_whole_components_not_as_a_substring(self):
+        from th_sanity.versions import label_matches
+        self.assertFalse(label_matches("v2.17-beta1", "v2.17-beta10+x"))               # beta1 is not beta10
+        self.assertFalse(label_matches("v2.1", "v2.17-beta1+spring2027"))              # nor 2.1 a prefix of 2.17
+        self.assertFalse(label_matches("v2.17", "v2.17-beta1+spring2027"))             # the final is not its beta
+        self.assertFalse(label_matches("v2.17-beta1+summer2026", "v2.17-beta1+spring2027"))  # a given build must match
+        self.assertTrue(label_matches("V2.17-BETA1+Spring2027", "v2.17-beta1+spring2027"))
+        self.assertTrue(label_matches("v2.17-beta1", "v2.17-beta1"))                   # a TH without a build part
+
 
 class BackendProbe(unittest.TestCase):
     def th(self, rc, out):
@@ -638,10 +690,6 @@ class ResultsVerdict(unittest.TestCase):
         self.assertEqual(cats["Custom tests"], ["e"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 SIMULATED_TH = (
     'printf "CHIP Server Information:\\n- Node ID: 0x4b6a\\n- Manual Pairing Code: 34970112332\\n'
     '=====\\nPlease commission with the device using a controller:\\n  1: Pairing successful\\n  2: Pairing Failed\\n'
@@ -722,6 +770,52 @@ class SimulatedController(unittest.TestCase):
         self.assertIn("COMMISSION_ANSWER=1", out)
 
 
+class LockFile(unittest.TestCase):
+    def test_a_lock_file_that_cannot_be_opened_is_a_controlled_error_naming_the_file(self):
+        from th_sanity.lock import LockError, acquire_lock
+        with self.assertRaises(LockError) as cm:
+            acquire_lock("/nonexistent-dir/th-sanity.lock")
+        self.assertIn("/nonexistent-dir/th-sanity.lock", str(cm.exception))
+
+    def test_the_lock_file_is_usable_by_every_operator_of_the_host(self):
+        from th_sanity.lock import acquire_lock
+        path = os.path.join(tempfile.mkdtemp(), "th-sanity.lock")
+        old = os.umask(0o077)  # a restrictive umask must not narrow the mode
+        try:
+            fh = acquire_lock(path)
+        finally:
+            os.umask(old)
+            fh.close()
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o666)
+
+
+class AsciiFallback(unittest.TestCase):
+    """With a non-UTF-8 stdout the harness prints +, x and - and plain ASCII everywhere else."""
+
+    def test_the_live_status_line_is_cut_with_three_dots_when_unicode_is_unavailable(self):
+        from th_sanity import console
+
+        class AsciiStream(io.StringIO):
+            def write(self, text):
+                text.encode("ascii")  # what a real ASCII terminal does
+                return super().write(text)
+        stream = AsciiStream()
+        live = console.LiveStatus(lambda: "x" * 500, stream=stream)
+        with mock.patch.object(console, "UNICODE", False):
+            live._draw()
+        self.assertTrue(stream.getvalue().endswith("..."), stream.getvalue()[-10:])
+
+    def test_the_summary_header_uses_an_ascii_separator_when_unicode_is_unavailable(self):
+        from th_sanity import console, report
+        s = make_session()
+        s.record("a", "cli", PASS)
+        out = io.StringIO()
+        with mock.patch.object(console, "UNICODE", False), mock.patch("sys.stdout", out):
+            report._print_summary(s, True, [], [])
+        out.getvalue().encode("ascii")  # would raise UnicodeEncodeError
+        self.assertIn("Summary  -  ", out.getvalue())
+
+
 class ControllerBinary(unittest.TestCase):
     def test_check_says_what_is_wrong_with_the_path(self):
         d = tempfile.mkdtemp()
@@ -750,3 +844,7 @@ class ControllerBinary(unittest.TestCase):
         logged = open(c.log_path).read()
         self.assertIn("$ /x/chip-tool pairing code 1 123", logged)
         self.assertIn("exit code: 1", logged)
+
+
+if __name__ == "__main__":
+    unittest.main()

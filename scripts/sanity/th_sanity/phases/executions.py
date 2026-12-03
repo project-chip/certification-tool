@@ -85,6 +85,9 @@ def _repeat(s: Session, g: str, target, sdir: str) -> None:
         s.record("execution-repeat", g, FAIL, f"INFRA: {why}", time.time() - t0, **rec)
     elif not new_ids:
         s.record("execution-repeat", g, FAIL, f"rc={rc}, but no new execution was created\n{out[-300:]}", time.time() - t0, **rec)
+    elif new_state is None or orig_state is None:  # two unreadable states are not "the same state"
+        s.record("execution-repeat", g, FAIL, f"could not read the final state of the original execution {orig} or of the repeat {new_ids[-1]} "
+                 f"(original {orig_state!r}, repeat {new_state!r}); the repeat is unverified", time.time() - t0, **rec)
     elif new_state != orig_state:
         s.record("execution-repeat", g, FAIL, f"execution {new_ids[-1]} ended {new_state!r}, original {orig} was {orig_state!r}", time.time() - t0, **rec)
     else:

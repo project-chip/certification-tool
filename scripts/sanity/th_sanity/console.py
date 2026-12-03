@@ -131,7 +131,8 @@ class LiveStatus:
             return
         width = shutil.get_terminal_size((100, 24)).columns - 1
         if len(_ANSI.sub("", text)) > width:
-            text = _ANSI.sub("", text)[:max(width - 1, 1)] + "…"
+            cut = "…" if UNICODE else "..."  # the ASCII fallback must not print a character it cannot encode
+            text = _ANSI.sub("", text)[:max(width - len(cut), 1)] + cut
         self._real.write(text)
         self._real.flush()
         self._visible = True

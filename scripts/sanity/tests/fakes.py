@@ -12,6 +12,12 @@ from th_sanity.session import Session  # noqa: E402
 from th_sanity.thcli import ThCli  # noqa: E402
 
 console.USE_COLOR = False
+# The assertions expect the Unicode symbols, so the rendering mode is set explicitly instead of following the terminal's
+# encoding (with PYTHONIOENCODING=ascii the harness correctly falls back to +, x and -). The ASCII mode has its own tests.
+console.UNICODE = True
+console.SYMBOL.update({"PASS": "✔", "FAIL": "✘", "NOT_RUN": "○"})
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(errors="replace")  # a stray print must never crash a test under an ASCII locale
 
 
 class FakeTh(ThCli):

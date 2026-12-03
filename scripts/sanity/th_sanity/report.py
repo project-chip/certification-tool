@@ -89,7 +89,7 @@ def _markdown(s: Session, version: str, go: bool, fails, unexpected) -> str:
 
 def _print_summary(s: Session, go: bool, fails, unexpected) -> None:
     rule = console.rule(60)
-    print(f"\n{rule}\n" + paint(f" Summary  ·  {s.results.elapsed()}", "bold"))
+    print(f"\n{rule}\n" + paint(f" Summary  {'·' if console.UNICODE else '-'}  {s.results.elapsed()}", "bold"))
     print(paint(f" {'':<15}{'PASS':>7}{'FAIL':>7}{'SKIP':>7}", "gray"))
     for c, st in s.results.by_category().items():
         n = counts(st)

@@ -108,7 +108,7 @@ Custom (side-loaded) tests (`custom[]`), each copied from the SDK folder into th
 |---|---|---|---|---|
 | `yaml-automated` | YAML | `TC-ACE-1.1` | FirstChipToolSuite-custom | run |
 | `yaml-manual` | YAML | `TC-ACT-2.1` | FirstManualSuite-custom | run |
-| `yaml-simulated` | YAML | `TC-CC-3.4` | FirstAppSuite-custom | load only |
+| `yaml-simulated` | YAML | `TC-CC-3.4` | FirstAppSuite-custom | run (with `chip-tool` as the DUT, like the suite entry) |
 | `python-auto-commissioning` | Python | `TC_ACE_1_3` | Python Testing Suite - Auto commissioning-custom | run |
 | `python-no-auto-commissioning` | Python | `TC_CGEN_2_5` | Python Testing Suite - No auto commissioning-custom | run |
 | `python-old-format` | Python | `TC_ACE_1_2` | Python Testing Suite - Old script format-custom | run |
@@ -202,7 +202,10 @@ does not abandon the remaining cleanup steps.
   "exit code 0 but no test passed".
 * **The label must match the TH.** The report records what `th-cli --version` says the TH under test is (backend version,
   sha, SDK sha). If `--version-label` is given and does not match that version, the step `th-version-matches-label`
-  fails, because the report would claim a version that was not tested.
+  fails, because the report would claim a version that was not tested. Labels are compared by whole components:
+  `v2.17-beta1` matches `v2.17-beta1+spring2027` (the `+build` part may be left out) but not `v2.17-beta10+x`, `v2.1`
+  or `v2.17`; a label that has a `+build` part must match it too. If `th-cli --version` fails or does not report the
+  TH version, the step `th-version-readable` fails: nothing then says which build the report is about.
 * `th-cli` returns exit code 1 for both "a test failed" and "infrastructure error", so the harness tells them apart:
   a `Results:` line means the test ran; none means infrastructure (reported as `INFRA: …`).
 
@@ -270,14 +273,17 @@ The harness changes real things (kills processes, deletes projects, copies files
 | TH UI open | Asks you to close it and waits for Enter (n / Ctrl-C / Ctrl-D cancels, nothing changed) |
 | TH containers not running | Refuses to start (exit 2) before anything else (two lines; a partly broken TH also names the containers that are down, from `docker ps -a`). `--wait-backend N` waits for containers that are still starting |
 | API silent although the containers are up | `th-cli test-runner-status` fails in phase 1 and the run stops there, recording the remaining steps as not run |
-| Test engine busy at start | `runner-idle-before-abort` fails and the idle-abort check is skipped, so that check never aborts a run it did not start (the final cleanup does, see [limitations](#known-limitations-and-open-findings)) |
+| Test engine busy at start | **Refuses to start** (exit 2) when the runner is not idle, because the final cleanup aborts whatever is running and that must only ever be a run of the harness. Wait for the test to finish or `th-cli abort-testing`. Not checked in `--dry-run` |
 | Two harness runs at once | Refused (exit 2): a per-host lock is held for the life of the process (a crash releases it). Two runs would share the test engine and the DUT, and one's pre-flight would delete the other's live project |
-| Leftover projects | Only names matching `cleanup.project_name_regex` are deleted; refuses if more than `cleanup.max_delete` match; never in `--dry-run` |
+| Leftover projects | Only names matching `cleanup.project_name_regex` are deleted; refuses if more than `cleanup.max_delete` match (the step fails, nothing is deleted and the next run refuses the same way: delete enough of them by hand, see Troubleshooting); never in `--dry-run`. The project made by the `project import` check is only recorded for deletion when its name matches too, so a project another TH client creates in the same moment is never touched |
 | Custom folder already has the fixture file | Step is skipped (`NOT_RUN`); a user file is never overwritten or deleted |
 | Custom YAML test with the same id as the SDK test | Not run: `th-cli run-tests -t <id>` cannot choose between them, so a PASS could silently be the SDK test |
 | Unknown interactive prompt | The run is stopped and the prompt text is shown. The harness never guesses an answer |
 | Timeout / idle / unhandled prompt | `th-cli` is killed **and** `abort-testing` is sent, so the backend run does not block the next step |
 | Ctrl-C | Cleanup still runs (abort, stop DUT, delete own projects) and the report is written |
+| A phase crashes (for example a custom folder that cannot be written) | Recorded as the failed step `harness-exception`, the cleanup still runs and the report is written (NO-GO). A crash in the cleanup itself is recorded as `cleanup-failed` |
+| Lock file cannot be opened | Refused (exit 2) with the file name; the lock file is created world-writable so every operator of the host can use the one host-wide lock |
+| stdout is not UTF-8 | The symbols fall back to `+`, `x`, `-` and `...`; the report files are unaffected |
 
 Matching a DUT process looks at the **start of the command line** (`./chip-all-clusters-app …`,
 `/home/u/apps/chip-all-clusters-app …`). `tail -f …/chip-all-clusters-app` or an editor that mentions the path is
@@ -551,8 +557,10 @@ the factory-reset `wipe` is disabled in tests, so they never touch a real app or
   like a TH/CLI streaming flake, not a harness problem, and it is deliberately not retried or hidden.
 * **The DUT app is not restored.** `--kill-existing` stops an app that was already running; the harness leaves no DUT
   running at the end.
-* **Final cleanup is not scoped to what the harness started.** It always sends `abort-testing` and stops any DUT app
-  matching a profile, even if the harness never started one (for example when the run failed in phase 1). Known, not yet changed.
+* **Final cleanup is only partly scoped to what the harness started.** The harness now refuses to start while the test
+  engine is busy, so the `abort-testing` it sends at the end can only hit its own run. It still stops *any* DUT app that
+  matches a profile: one a user starts after the start-up check (which refuses when one is already running) would be killed
+  at the next DUT start or in the final cleanup. Tracking the processes the harness started would fix that; not done.
 
 ---
 
@@ -570,5 +578,8 @@ the factory-reset `wipe` is disabled in tests, so they never touch a real app or
 | DUT "not ready within 60s" | read `dut.log` in the step folder; check the interface/arguments and the readiness regex for that start mode |
 | `manifest-… still has TODO` / `not found in TH` | fix the manifest entry from `--list-suites` |
 | Leftover `sanity-harness-…` projects | the next run deletes them (pre-flight); or `th-cli project delete -i <id> -y` |
+| `preclean-projects` FAIL: more projects match than `cleanup.max_delete` | nothing was deleted, and the next run refuses the same way. Check `cleanup.project_name_regex`, then delete enough of the listed projects by hand (`th-cli project delete -i <id> -y`) so that at most `max_delete` remain, and run again |
+| Exit 2, "The test engine is not idle" | a test run is in progress or loading on the TH; wait for it or `th-cli abort-testing`, then run again |
+| `th-version-readable` FAIL | `th-cli --version` failed or printed no TH version; run it by hand and check the CLI and backend |
 | A custom fixture file is left in a custom folder after a crash | delete it by hand; the harness refuses to touch a file that already exists there |
 | No colours over SSH/`tee` | `--color always`, view with `less -R`; garbled symbols → `export LANG=C.UTF-8` |

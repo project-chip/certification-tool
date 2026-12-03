@@ -1,10 +1,12 @@
 """Phase 1: every th-cli command that does not need a test run, against a throwaway project."""
 import os
+import re
 import time
 
 from ..results import FAIL, PASS
 from ..session import Session, StopRun
 from ..thcli import items
+from .preclean import DEFAULT_PROJECT_REGEX
 
 
 def run(s: Session) -> None:
@@ -34,8 +36,12 @@ def run(s: Session) -> None:
     if s.cli_step("project-export", g, ["project", "export", "-i", pid, "-o", exp])[0]:
         before = {p.get("id") for p in s.th.projects() or []}
         if s.cli_step("project-import", g, ["project", "import", "-f", exp])[0]:
-            after = {p.get("id") for p in s.th.projects() or []}
-            s.extra_projects += sorted(x for x in after - before if x is not None)
+            # A project another TH client created in the same moment would also be new. Only one whose name is a sanity
+            # project's (the import keeps the exported name) is ours, and only those are ever deleted.
+            rx = re.compile(s.m.get("cleanup", {}).get("project_name_regex", DEFAULT_PROJECT_REGEX))
+            s.extra_projects += sorted(p["id"] for p in s.th.projects() or []
+                                       if p.get("id") is not None and p["id"] not in before
+                                       and isinstance(p.get("name"), str) and rx.match(p["name"]))
     s.cli_step("rescan-tests", g, ["rescan-tests"])
     _abort_when_idle(s, g)
 

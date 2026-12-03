@@ -10,6 +10,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 from fakes import FakePrompts, FakeTh, make_session
+from test_core import VERSION_OUTPUT
 from th_sanity import console, report
 from th_sanity.backend import Containers
 from th_sanity.console import ERASE_LINE, LiveStatus
@@ -262,7 +263,7 @@ class LiveOption(unittest.TestCase):
         out = FakeTerminal() if tty else io.StringIO()
         with redirect_stdout(out), mock.patch.object(cli, "PHASES", []), mock.patch.object(cli.preclean, "preclean"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "wait_for_containers", return_value=Containers(usable=True)), \
-                mock.patch.object(DutManager, "find_running", return_value=[]), mock.patch.object(ThCli, "run", return_value=(0, "")), \
+                mock.patch.object(DutManager, "find_running", return_value=[]), mock.patch.object(ThCli, "run", return_value=(0, VERSION_OUTPUT)), \
                 mock.patch.object(cli, "LiveStatus", side_effect=lambda r: started.append(r) or mock.Mock()), \
                 mock.patch.dict(os.environ, env or {}, clear=False):
             cli.main(["--manifest", manifest, "--out-dir", os.path.join(tmp, "o"), "--yes", "--color", "never", *extra])
