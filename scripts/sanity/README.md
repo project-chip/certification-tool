@@ -33,17 +33,17 @@ python3 scripts/sanity/run_sanity.py --dry-run
 python3 scripts/sanity/run_sanity.py --version-label v2.17-beta1
 ```
 
-`./scripts/sanity.sh` does the same with a shorter command, from any directory (it runs from the repository root, so
+`./scripts/run_th_sanity.sh` does the same with a shorter command, from any directory (it runs from the repository root, so
 `sanity_reports/` always lands there). It takes every option below:
 
 ```bash
-./scripts/sanity.sh --help                          # options, examples, and everything --only / --phase accept
-./scripts/sanity.sh --list                          # the same list, without the options
-./scripts/sanity.sh --version-label v2.17-beta1     # full run (about 10 min): the release verdict
-./scripts/sanity.sh --only TC_ACE_1_2               # one test, by test id
-./scripts/sanity.sh --only FirstAppSuite            # one suite, by name
-./scripts/sanity.sh --only yaml-manual,python-mandatories
-./scripts/sanity.sh --phase cli                     # only the CLI commands
+./scripts/run_th_sanity.sh --help                          # options, examples, and everything --only / --phase accept
+./scripts/run_th_sanity.sh --list                          # the same list, without the options
+./scripts/run_th_sanity.sh --version-label v2.17-beta1     # full run (about 10 min): the release verdict
+./scripts/run_th_sanity.sh --only TC_ACE_1_2               # one test, by test id
+./scripts/run_th_sanity.sh --only FirstAppSuite            # one suite, by name
+./scripts/run_th_sanity.sh --only yaml-manual,python-mandatories
+./scripts/run_th_sanity.sh --phase cli                     # only the CLI commands
 ```
 
 A run limited with `--only` or `--phase` is a **focused run**: it is marked as such in the report and is never a release verdict.
