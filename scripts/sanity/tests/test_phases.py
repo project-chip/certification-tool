@@ -676,6 +676,18 @@ class TestArgs(unittest.TestCase):
         self.assertEqual(rt.call_args.kwargs["test_args"], self.ARGS)
 
 
+class CustomControllerActions(unittest.TestCase):
+    def test_custom_fixtures_forward_controller_actions_to_run_test(self):
+        actions = [{"match": "Please commission", "before": [["pairing", "code", "{node}", "@pairing_code"]]}]
+        s = make_session(custom=[{"id": "x", "kind": "yaml", "src": "/nonexistent", "dest_dir": "/nonexistent",
+                                  "test": "T-1", "controller_actions": actions}])
+        s.live = {"S-custom": {"T-1-custom"}}
+        with mock.patch.object(custom, "run_test", return_value=None) as rt, \
+                mock.patch.object(custom, "find_custom", return_value=("S-custom", "T-1-custom")):
+            custom._check_one(s, s.custom_fixtures()[0], "/nonexistent")
+        self.assertEqual(rt.call_args.kwargs["actions"], actions)
+
+
 class MergeRepeatedFlags(unittest.TestCase):
     def test_repeated_int_args_become_one_space_separated_argument(self):
         from th_sanity.runtest import merge_repeated_flags
@@ -856,6 +868,10 @@ class PicsFolder(unittest.TestCase):
         self.assertEqual((e["suite"], e["test"], e["dut"]), ("FirstAppSuite", "TC-CC-3.4", None))
         self.assertIn("controller", m)
         self.assertNotIn("FirstAppSuite", [x["suite"] for x in m["excluded"]])
+        fixture = next(x for x in m["custom"] if x["id"] == "yaml-simulated")  # the side-loaded copy runs the same way
+        self.assertIsNot(fixture.get("run"), False)
+        self.assertEqual(fixture["controller_actions"], e["controller_actions"])
+        self.assertEqual(fixture["prompt_answers"], e["prompt_answers"])
         answers = " ".join(r["choose"] for r in e["prompt_answers"])
         self.assertIn("pairing successful", answers.lower())
         self.assertIn("decommission successful", answers.lower())

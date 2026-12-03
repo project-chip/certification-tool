@@ -75,12 +75,23 @@ class Driver(unittest.TestCase):
         self.results = Results()
         self.dut = type("D", (), {"log_path": None})()
         self.driver = PromptDriver(self.th, self.results, self.dut)
+        self.driver.abort_settle_s = 0
 
     def script(self, body: str) -> list:
         path = os.path.join(self.tmp, "fake-th-cli.sh")
         with open(path, "w") as f:
             f.write(body)
         return ["bash", path]
+
+    def test_after_an_unclean_end_the_run_is_aborted_and_the_runner_is_waited_for(self):
+        waited = []
+        self.th.wait_state = lambda want, timeout, stop=None: (waited.append((want, timeout)) or (False, "running"))
+        self.driver.abort_settle_s = 7
+        _, _, why = self.driver.run(self.script('printf "Please enter a number for an option above: "; sleep 30'), [], 20, idle=5)
+        self.assertTrue(why.startswith("UNHANDLED PROMPT"))
+        self.assertTrue(self.th.called("abort-testing"))
+        self.assertEqual(waited, [("idle", 7)])
+        self.assertIn("still 'running' 7s after the abort", why)
 
     def test_finished_run_returns_without_waiting_for_idle_timeout(self):
         out, rc, why = self.driver.run(self.script('echo "Results: 1 passed"; exit 0'), [], 20, idle=2)
@@ -666,6 +677,7 @@ class SimulatedController(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.controller = FakeController()
         self.driver = PromptDriver(FakeTh(), Results(), type("D", (), {"log_path": None})(), self.controller)
+        self.driver.abort_settle_s = 0
 
     def run_th(self, body=SIMULATED_TH, rules=SIMULATED_RULES, actions=SIMULATED_ACTIONS):
         path = os.path.join(self.tmp, "fake-th-cli.sh")

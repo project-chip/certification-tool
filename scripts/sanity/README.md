@@ -362,7 +362,8 @@ An SDK test is copied into the custom folder to exercise the matching `<suite>-c
 | `test` | the test's id (matched loosely: punctuation and case ignored) |
 | `expect_suite` | suite it must appear in after the rescan, e.g. `Python Testing Suite - Auto commissioning-custom` |
 | `dut`, `prompt_answers`, `text_answers`, `test_args`, `expect` | as for suites |
-| `run: false`, `run_note` | only check that it loads (used for the simulated YAML suite) |
+| `run: false`, `run_note` | only check that it loads, do not run it (no fixture uses it now) |
+| `controller_actions` | chip-tool commands tied to prompts, same as in a `suites[]` entry (used by the simulated YAML fixture) |
 
 User `…-custom` suites that already exist (the user's own side-loaded files) count as exercised when a fixture
 targets that suite; otherwise they are listed as `excluded-…` (NOT_RUN, allowed).

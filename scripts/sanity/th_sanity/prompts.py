@@ -77,6 +77,7 @@ def file_tail(path: str) -> str:
 class PromptDriver:
     def __init__(self, th: ThCli, results, dut, controller: Optional[Controller] = None) -> None:
         self.controller = controller
+        self.abort_settle_s = 60  # how long to wait for the runner to become idle after aborting a run
         self.th, self.results, self.dut = th, results, dut
         self.last_qr: Optional[str] = None
 
@@ -218,4 +219,9 @@ class PromptDriver:
                 # th-cli is gone but the backend keeps executing the test. Abort it so the next step does
                 # not fail with "Test Engine is busy".
                 self.th.run(["abort-testing"], timeout=60)
+                # ...and wait until the runner is idle again: the next step started right away failed after 3 s
+                # ("rc=1, no Results line") because the aborted run was still shutting down.
+                idle_again, state = self.th.wait_state("idle", self.abort_settle_s)
+                if not idle_again:
+                    why += f"\n(the runner was still {state!r} {self.abort_settle_s}s after the abort; the next step may fail)"
         return buf, proc.returncode if proc.returncode is not None else -1, why
