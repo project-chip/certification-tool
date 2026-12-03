@@ -99,7 +99,7 @@ def _check_one(s: Session, f: dict, rescan_file: str) -> None:
         return
     s.record(f"custom-{sid}-visible", g, PASS, f"{hit[1]} in suite {hit[0]!r}")
     if f.get("run") is False:
-        s.record(f"custom-{sid}-run", g, NOT_RUN, f.get("run_note", "not run by design"))
+        s.record(f"custom-{sid}-run", g, NOT_RUN, f.get("run_note", "not run by design"), by_design=True)
     elif "custom" not in hit[1].lower():
         # Same id as the SDK test: `th-cli run-tests -t <id>` cannot say which one to run, so a
         # PASS here could silently be the SDK test. Refuse rather than report a false pass.

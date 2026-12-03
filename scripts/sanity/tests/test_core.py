@@ -600,6 +600,14 @@ class ResultsVerdict(unittest.TestCase):
         r.record("b", "suites", NOT_RUN, "dry-run")
         self.assertFalse(r.is_go())
 
+    def test_a_not_run_that_is_by_design_does_not_block_the_verdict(self):
+        """custom-yaml-simulated-run is skipped on purpose; it made every run NO-GO with 0 failures."""
+        r = Results()
+        r.record("a", "suites", PASS)
+        r.record("custom-x-run", "custom", NOT_RUN, "only loading is checked", by_design=True)
+        self.assertTrue(r.is_go())
+        self.assertEqual(r.attention(), ([], []))
+
     def test_any_failure_is_no_go(self):
         r = Results()
         r.record("a", "suites", PASS)

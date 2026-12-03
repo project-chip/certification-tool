@@ -83,11 +83,14 @@ class Results:
 
     # ---- recording
     def record(self, sid: str, group: str, status: str, detail: str = "", dur: float = 0.0, log: str = "",
-               command: str = "", dut_command: str = "") -> str:
-        """`command` is the th-cli command line the step ran; `dut_command` how the DUT app was started."""
+               command: str = "", dut_command: str = "", by_design: bool = False) -> str:
+        """`command` is the th-cli command line the step ran; `dut_command` how the DUT app was started.
+        `by_design`: a NOT_RUN that the manifest asks for (e.g. a fixture that is only checked for loading); it is shown
+        as skipped but does not block the verdict."""
         self.current = None  # a recorded step is a finished step
         self.steps.append({"id": sid, "group": group, "status": status, "detail": detail.strip()[-1500:],
-                           "duration_s": round(dur, 1), "log": log, "command": command, "dut_command": dut_command})
+                           "duration_s": round(dur, 1), "log": log, "command": command, "dut_command": dut_command,
+                           "by_design": by_design})
         badge = paint(f"{SYMBOL[status]} {LABEL[status]}", "bold", STATUS_COLOR[status])
         took = paint(f" ({dur:.0f}s)", "gray") if dur >= 1 else ""
         lines = detail.strip().splitlines()
@@ -106,7 +109,8 @@ class Results:
     def attention(self) -> Tuple[List[dict], List[dict]]:
         """(failed steps, steps that were not run without an explicit exclusion)."""
         fails = [s for s in self.steps if s["status"] == FAIL]
-        unexpected = [s for s in self.steps if s["status"] == NOT_RUN and not s["id"].startswith("excluded-")]
+        unexpected = [s for s in self.steps if s["status"] == NOT_RUN and not s["id"].startswith("excluded-")
+                      and not s.get("by_design")]
         return fails, unexpected
 
     def is_go(self) -> bool:

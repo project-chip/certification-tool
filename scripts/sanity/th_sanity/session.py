@@ -69,8 +69,8 @@ class Session:
 
     # ---- recording shortcuts
     def record(self, sid: str, group: str, status: str, detail: str = "", dur: float = 0.0, log: str = "",
-               command: str = "", dut_command: str = "") -> str:
-        return self.results.record(sid, group, status, detail, dur, log, command, dut_command)
+               command: str = "", dut_command: str = "", by_design: bool = False) -> str:
+        return self.results.record(sid, group, status, detail, dur, log, command, dut_command, by_design)
 
     def save_cli_output(self, group: str, sid: str, args: List[str], rc: int, out: str, secs: float) -> str:
         """Keep a CLI command's output with its step: <run>/<category>/<step>/cli-output.txt."""
