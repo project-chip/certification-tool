@@ -49,6 +49,7 @@ def run(s: Session) -> None:
                 placed.append((f, dest))
         if not placed:
             return
+        _record_placement(s, g, placed)
         s.cli_step("custom-rescan-add", g, ["rescan-tests"], timeout=180)
         rescan_file = os.path.join(s.step_dir(g, "custom-rescan-add"), CLI_OUTPUT)
         coverage.load_live(s)
@@ -67,6 +68,17 @@ def run(s: Session) -> None:
                          "custom variant gone after removal + rescan" if not left else f"{left[1]} STILL listed after removal + rescan")
 
 
+def _record_placement(s: Session, g: str, placed: List[Tuple[dict, str]]) -> None:
+    """Evidence that the fixtures really are in the custom folders when the rescan runs. They are removed again at
+    the end, so afterwards the folders are empty and nothing else shows they were ever there."""
+    lines, ok = [], True
+    for f, dest in placed:
+        size, want = os.path.getsize(dest) if os.path.isfile(dest) else -1, os.path.getsize(f["src"].format(th_root=s.th_root))
+        ok &= size == want
+        lines.append(f"{f['id']}: {dest} ({size} bytes{'' if size == want else f', expected {want}'})")
+    s.record("custom-placed", g, PASS if ok else FAIL, f"{len(placed)} fixture file(s) in the custom folders before the rescan\n" + "\n".join(lines))
+
+
 def _check_one(s: Session, f: dict, rescan_file: str) -> None:
     g, sid, want = "custom", f["id"], f.get("expect_suite")
     hit = find_custom(s.live, f["test"], want)
@@ -74,10 +86,16 @@ def _check_one(s: Session, f: dict, rescan_file: str) -> None:
         elsewhere = find_custom(s.live, f["test"])
         where = f"found in a different suite {elsewhere[0]!r}" if elsewhere else "not listed in any custom suite"
         note = ""
+        folder = f["dest_dir"].format(th_root=s.th_root)
         if f.get("kind", "") == "yaml" or str(f["src"]).endswith((".yaml", ".yml")):
-            note = ("\nNOTE: the custom YAML collection is built when the backend imports "
-                    "support/yaml_tests/__init__.py, so a rescan may not reload it (backend restart needed?)")
-        s.record(f"custom-{sid}-visible", g, FAIL, f"{f['test']} expected in {want!r}: {where}{note}\nfull rescan output: {rescan_file}")
+            note = ("\nThe file is in the custom folder (see custom-placed). By the backend code, `rescan-tests` re-reads the custom "
+                    "PYTHON folder only: the custom YAML collection is built once, when the backend starts "
+                    "(support/yaml_tests/__init__.py), so a YAML file needs a backend restart to be loaded.")
+        try:
+            listing = f"\ncustom folder when the rescan ran: {sorted(os.listdir(folder))}"
+        except OSError:
+            listing = ""
+        s.record(f"custom-{sid}-visible", g, FAIL, f"{f['test']} expected in {want!r}: {where}{note}{listing}\nfull rescan output: {rescan_file}")
         return
     s.record(f"custom-{sid}-visible", g, PASS, f"{hit[1]} in suite {hit[0]!r}")
     if f.get("run") is False:

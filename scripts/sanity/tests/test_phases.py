@@ -243,7 +243,15 @@ class Custom(unittest.TestCase):
         self.assertEqual(status_of(s, "custom-fa-visible"), PASS)
         self.assertEqual(status_of(s, "custom-fb-run"), NOT_RUN)
         self.assertEqual(status_of(s, "custom-fc-visible"), FAIL)
-        self.assertIn("YAML collection is built when the backend imports", next(x for x in s.results.steps if x["id"] == "custom-fc-visible")["detail"])
+        miss = next(x for x in s.results.steps if x["id"] == "custom-fc-visible")["detail"]
+        self.assertIn("re-reads the custom PYTHON folder only", miss)
+        self.assertIn("needs a backend restart", miss)
+        self.assertIn("custom folder when the rescan ran: ['a.py', 'b.py', 'c.yaml']", miss)  # the files WERE there
+        placed = next(x for x in s.results.steps if x["id"] == "custom-placed")
+        self.assertEqual(placed["status"], PASS)
+        for name in ("a.py", "b.py", "c.yaml"):
+            self.assertIn(name, placed["detail"])
+        self.assertIn("(1 bytes)", placed["detail"])
         self.assertEqual({sid for sid in ids(s, PASS) if sid.endswith("-removed")}, {"custom-fa-removed", "custom-fb-removed", "custom-fc-removed"})
         self.assertEqual(s.exec_ids, {"custom-fa": 7})
 

@@ -461,12 +461,16 @@ the factory-reset `wipe` is disabled in tests, so they never touch a real app or
 * **Hardware-dependent suites** (BLE, Thread, Wi-Fi, NFC pairing) cannot run against a plain all-clusters app.
   Exclude them with a reason; they will show as `NOT_RUN`, never as PASS. The simulated YAML suite (`FirstAppSuite`)
   needs an external controller to commission the chip-app and is excluded the same way.
-* **`th-cli rescan-tests` does not pick up custom YAML tests (observed on TH v2.16-beta3+winter2026).** After copying three
-  YAML files into the custom folder, the rescan reported 5 collections, no Custom YAML collection, and listed only the
-  `.py` files under "Custom files". The code explains it: `support/yaml_tests/__init__.py` builds the custom YAML
-  collection once, when the module is imported, and a rescan only re-imports already-loaded modules. The user guide's
-  side-load steps cover "Yaml or Python" scripts and say no backend restart is needed. The three YAML custom fixtures
-  fail until this is fixed or the guide is corrected; the failure message says so.
+* **`th-cli rescan-tests` does not load custom YAML tests (observed on TH v2.16-beta3+winter2026, explained by the code).**
+  After copying three YAML files into the custom folder, the rescan reported 5 collections, no Custom YAML collection, and
+  listed only `.py` files under "Custom files". In the backend: `rescan()` calls `initialize_python_tests()`, which rebuilds the
+  custom *Python* collection and snapshots the custom *Python* folder; the custom YAML collection is a module-level object
+  (`custom_collection` in `support/yaml_tests/__init__.py`, exposed by `test_collections/matter/__init__.py`) created once
+  when the backend starts, and discovery only calls `importlib.import_module`, which returns the already-loaded module. So
+  a YAML file needs a backend restart. The harness shows that the files were there when the rescan ran: the `custom-placed`
+  step lists each file and its size, and a failing `custom-*-visible` step lists the folder's content at that moment. The
+  folder is empty again afterwards because the harness removes its fixtures. The user guide's side-load steps cover "Yaml or
+  Python" scripts and say no restart is needed, so this is a mismatch between guide and behaviour (not a backend failure).
 * **`execution-pics-export`** passes on the documented 404 "No PICS were used"; the export path itself is then **not
   exercised** (the step detail says so).
 * **TC-DD-1.1 errors with `'Settings' object has no attribute 'ENABLE_CONTAINER_LOGS'`** right after the QR code is entered
