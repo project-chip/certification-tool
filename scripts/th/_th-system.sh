@@ -62,6 +62,36 @@ get_disk_info() {
     df -h --total | awk 'END {print "Total: " $2 "\nUsed: " $3 "\nAvailable: " $4 "\nUsed%: " $5}'
 }
 
+# Function to display the exchange folder (files in/out of tests) status
+get_exchange_info() {
+    # Keep in sync with scripts/setup-exchange-folder.sh
+    local dir="/var/th-exchange"
+    echo "Exchange Folder:"
+    if [ ! -d "$dir" ]; then
+        echo "$dir not found. Run scripts/setup-exchange-folder.sh and restart the TH."
+        return
+    fi
+    echo "Path: $dir (owner: $(stat -c '%U' "$dir"), mode: $(stat -c '%a' "$dir"))"
+    if [ -w "$dir/in" ] && [ -w "$dir/out" ]; then
+        echo "in/ and out/: writable by $USER"
+    else
+        echo "in/ and/or out/ missing or not writable by $USER. Run scripts/setup-exchange-folder.sh."
+    fi
+    if command -v getfacl > /dev/null 2>&1 && getfacl -p "$dir" 2>/dev/null | grep -q "^default:user:"; then
+        echo "Default ACL: set (files created by the SDK container stay manageable)"
+    else
+        echo "Default ACL: not set (install 'acl' and run scripts/setup-exchange-folder.sh)"
+    fi
+    echo "Size: $(du -sh "$dir" 2>/dev/null | cut -f1)"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^certification-tool-backend-1$'; then
+        if docker exec certification-tool-backend-1 test -d "$dir" 2>/dev/null; then
+            echo "Mounted in backend container: yes"
+        else
+            echo "Mounted in backend container: no (restart the TH with scripts/start.sh)"
+        fi
+    fi
+}
+
 # Call the functions to display the information
 get_os_info
 echo
@@ -76,3 +106,6 @@ get_memory_info
 echo
 
 get_disk_info
+echo
+
+get_exchange_info
