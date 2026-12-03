@@ -2356,6 +2356,9 @@ The following host directories are mapped into the cert-bins container:
 * `/root/python_testing` -> `/home/ubuntu/certification-tool/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing`
 * `/paa-root-certs` -> `/var/paa-root-certs`
 * `/credentials/development` -> `/var/credentials/development`
+* `/logs` -> `/var/tmp` (read-write, trace logs)
+* `/var/th-exchange` -> `/var/th-exchange` (read-write, same path everywhere, see <<th-exchange-folder>>)
+* `/launch_dir/apps` -> the `sdk_container_apps_dir` folder (read-only, only when configured, see <<sdk-container-apps-dir>>)
 
 ===== Placeholders for Steps
 
@@ -2662,6 +2665,24 @@ With the binary at `/home/ubuntu/apps/chip-ota-provider-app`, pass `provider_app
 * The SDK container is recreated for each test suite run, so a changed setting applies on the next run.
 
 NOTE: Without this setting, copy the binary to `/var/tmp` on the TH host, which is mapped to `/logs` in the SDK container, and use `provider_app_path:/logs/chip-ota-provider-app`.
+
+[#th-exchange-folder]
+===== Exchange Folder for Files In and Out of Tests
+The SDK container runs next to the backend, so the same folder has different names depending on where you look. To pass files into a test (binaries, images) or collect files out of it (for example the provider log), use the exchange folder. It has the *same absolute path* on the TH host, in the backend and in the SDK container:
+
+[cols="1,3"]
+|===
+|`/var/th-exchange/in/` |Put files here for tests to read.
+|`/var/th-exchange/out/` |Tests write files here, for example `provider_log_path`.
+|===
+
+* The TH never deletes anything in this folder, not even at the end of a test. Remove files yourself when you no longer need them.
+* The TH sets the `TH_EXCHANGE_DIR=/var/th-exchange` environment variable in the SDK container. Tests can use it to detect they run in the TH and use `$TH_EXCHANGE_DIR/out` as the default location for their files. When it is not set (CI, local runs), tests keep their usual defaults such as `/tmp`.
+* The folder is created by `scripts/setup-exchange-folder.sh`, which the install and update scripts run. On an existing install, run it once (`./scripts/setup-exchange-folder.sh`) and restart the TH (`./scripts/start.sh`). The TH mounts the folder only if it exists on the host, so a TH started without it keeps working but tests cannot use it.
+* Files written by the SDK container are owned by `root`. The setup script sets a default ACL (needs the `acl` package) so you can read, change and delete everything created there, including sub-folders, without `sudo`. Without the ACL you can still delete files in `in/` and `out/`, but sub-folders created by tests need `sudo rm -rf`.
+* `./scripts/clean-up.sh` empties `in/` and `out/` after you confirm. `th-doctor --system` shows the folder status.
+* Use a unique file name per run, for example `provider_log_path:/var/th-exchange/out/TC_SU_2_7_<date>.log`. The provider log is opened in append mode, so a fixed name accumulates across runs.
+* The older `/var/tmp` (host) to `/logs` (SDK container) mapping is unchanged.
 
 [#user-prompt-timeout-configuration]
 ===== User Prompt Timeout Configuration

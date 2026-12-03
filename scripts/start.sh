@@ -57,6 +57,10 @@ FRONTEND_COMPOSE_DEV="-f docker-compose.override-frontend-dev.yml"
 BACKEND_COMPOSE_WIFI="-f docker-compose.override-backend-wifi.yml"
 WPA_SUPPLICANT_HOST_PATH="/var/run/wpa_supplicant"
 
+# Exchange folder override file, applied only if the folder exists (see below)
+BACKEND_COMPOSE_EXCHANGE="-f docker-compose.override-backend-exchange.yml"
+EXCHANGE_HOST_PATH="/var/th-exchange"
+
 DATE_STR=$(date +"%F-%H-%M-%S")
 
 BACKEND_LOGFILE_PATH="logs/backend_service_start_$DATE_STR.log"
@@ -100,6 +104,16 @@ done
 # uses to decide whether to mount it into the SDK container.
 if [ -d "$WPA_SUPPLICANT_HOST_PATH" ]; then
     BACKEND_COMPOSE="$BACKEND_COMPOSE $BACKEND_COMPOSE_WIFI"
+fi
+
+# Same reasoning for the exchange folder: it is created by
+# scripts/setup-exchange-folder.sh (install/update) with the right owner, so only
+# mount it when it exists instead of letting Docker create it as root.
+if [ -d "$EXCHANGE_HOST_PATH" ]; then
+    BACKEND_COMPOSE="$BACKEND_COMPOSE $BACKEND_COMPOSE_EXCHANGE"
+else
+    echo "NOTE: $EXCHANGE_HOST_PATH not found, so tests can't pass files in/out through it."
+    echo "      Run ./scripts/setup-exchange-folder.sh to create it."
 fi
 
 # Do not exit in case of error
