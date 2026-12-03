@@ -180,6 +180,7 @@ endif::[]
                                                                      * Removed the `ENABLE_REALTIME_PYTHON_TEST_LOGS` and `ENABLE_CONTAINER_LOGS` environment variable fallbacks from the Python Test Logging Configuration and Container Logging Configuration sections; both are now configured only with `th_config` in the project configuration (issue #1178).
 | 82          | 06-Nov-2026  | [Apple]Romulo Quidute               | * Added the Collecting Files for ATL Submission section, mapping the web UI download buttons to CLI commands, and documented the per-execution report (`test-run-execution --id <ID> --json`) (issue #1203). +
                                                                      * Corrected the `--grouped` log archive description and noted that `test-run-execution export` is not the report to submit to an ATL.
+| 83          | 03-Dec-2026  | [ST]Olivier Lorente                 | * Updated reference to NFC expansion board
 |===
 
 <<<
@@ -1447,7 +1448,7 @@ To enable the NFC Commissioning tests, the following hardware and software compo
 | https://www.st.com/en/evaluation-tools/stm32wba65i-dk1.html[STM32WBA65I-DK1]
 | STMicroelectronics's STM32WBA65I Discovery Kit (mother board)
 
-| X-NUCLEO-NFC11B2
+| X-NUCLEO-NFC11A1-S
 | STMicroelectronics's NFC expansion board. +
 Note: This board is not yet available on the market. Please contact tania.guidet@st.com to obtain it.
 
