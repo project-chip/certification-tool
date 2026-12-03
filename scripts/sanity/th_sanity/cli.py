@@ -29,7 +29,7 @@ from typing import List, Optional, Tuple
 
 from . import console
 from .console import LiveStatus, paint
-from .backend import wait_for_backend, wait_for_containers
+from .backend import none_running, wait_for_backend, wait_for_containers
 from .dut import DutError
 from .lock import LockHeld, acquire_lock
 from .versions import describe, label_matches, parse_versions
@@ -138,11 +138,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     # Docker first. (That the API answers is itself tested in phase 1, with `th-cli test-runner-status`.)
     containers = wait_for_containers(a.wait_backend, notify=console.note)
     if containers.usable and containers.problems:
-        print(paint(" The TH is not running, so nothing was started. `docker ps` says:", "bold", "yellow"), file=sys.stderr)
-        for problem in containers.problems:
-            print(f"   - {problem}", file=sys.stderr)
-        print("\n Start it with ./scripts/start.sh (or `docker compose up -d`). If it was just started, rerun with\n"
-              " --wait-backend 120. Nothing was changed.", file=sys.stderr)
+        print(paint(" The TH is not running, so nothing was started.", "bold", "yellow"), file=sys.stderr)
+        if not none_running(containers.rows):  # only some containers are down: say which, it is what to fix
+            for problem in containers.problems:
+                print(f"   - {problem}", file=sys.stderr)
+        print(" Start it with ./scripts/start.sh", file=sys.stderr)
         return 2
     if not containers.usable:
         # Docker cannot be queried (not installed, or this user may not use it): ask the API once instead.

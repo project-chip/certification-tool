@@ -83,6 +83,11 @@ def check_services(rows: List[Dict[str, str]], required=REQUIRED_SERVICES) -> Li
     return problems
 
 
+def none_running(rows: List[Dict[str, str]], required=REQUIRED_SERVICES) -> bool:
+    """True when not one of the required services has a running container, i.e. the TH is simply not started."""
+    return not any(r["status"].startswith("Up") and _matches(r, s) for r in rows for s in required)
+
+
 def check_containers(reader: Callable = read_containers) -> Containers:
     rows, why = reader()
     if rows is None:

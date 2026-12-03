@@ -246,24 +246,37 @@ class BackendDown(unittest.TestCase):
             code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--color", "never", *args])
         return code, out.getvalue(), err.getvalue()
 
-    def test_a_stopped_backend_container_is_one_refusal_that_names_it(self):
-        down = Containers(usable=True, problems=["backend: not running (certification-tool-backend-1: Exited (1) 3 minutes ago)"])
-        code, out, err = self.main(containers=down)
+    def test_when_nothing_is_started_the_refusal_is_exactly_two_lines(self):
+        nothing = Containers(usable=True, rows=[], problems=["proxy: no such container (was the TH started? ./scripts/start.sh)",
+                                                          "db: no such container (was the TH started? ./scripts/start.sh)",
+                                                          "backend: no such container (was the TH started? ./scripts/start.sh)"])
+        code, out, err = self.main(containers=nothing)
         self.assertEqual(code, 2)
-        self.assertIn("The TH is not running, so nothing was started. `docker ps` says", err)
-        self.assertIn("backend: not running (certification-tool-backend-1: Exited (1) 3 minutes ago)", err)
-        self.assertIn("./scripts/start.sh", err)
-        self.assertIn("--wait-backend 120", err)
-        self.assertIn("Nothing was changed", err)
+        self.assertEqual(err.splitlines(), [" The TH is not running, so nothing was started.", " Start it with ./scripts/start.sh"])
         self.assertFalse(os.path.exists(self.out))
         self.assertEqual(self.th_calls, [])  # th-cli is not even run: the containers decide
 
+    def test_stopped_containers_count_as_nothing_started_too(self):
+        stopped = [{"name": f"certification-tool-{s}-1", "status": "Exited (0) 2 hours ago", "service": s} for s in ("proxy", "db", "backend")]
+        code, _, err = self.main(containers=Containers(usable=True, rows=stopped, problems=["backend: not running (...)"]))
+        self.assertEqual(code, 2)
+        self.assertEqual(len(err.splitlines()), 2)
+
+    def test_when_only_some_containers_are_down_the_refusal_names_them_between_the_two_lines(self):
+        rows = [{"name": "certification-tool-proxy-1", "status": "Up 2 hours", "service": "proxy"},
+                {"name": "certification-tool-db-1", "status": "Up 2 hours", "service": "db"},
+                {"name": "certification-tool-backend-1", "status": "Exited (1) 3 minutes ago", "service": "backend"}]
+        problem = "backend: not running (certification-tool-backend-1: Exited (1) 3 minutes ago)"
+        code, _, err = self.main(containers=Containers(usable=True, rows=rows, problems=[problem]))
+        self.assertEqual(code, 2)
+        self.assertEqual(err.splitlines(), [" The TH is not running, so nothing was started.", f"   - {problem}",
+                                            " Start it with ./scripts/start.sh"])
+
     def test_dry_run_and_list_suites_are_refused_the_same_way(self):
-        down = Containers(usable=True, problems=["proxy: no such container"])
         for flag in ("--dry-run", "--list-suites"):
-            code, _, err = self.main(flag, containers=down)
+            code, _, err = self.main(flag, containers=Containers(usable=True, rows=[], problems=["proxy: no such container"]))
             self.assertEqual(code, 2, flag)
-            self.assertIn("proxy: no such container", err, flag)
+            self.assertIn("The TH is not running, so nothing was started.", err, flag)
 
     def test_when_docker_cannot_be_queried_the_api_is_asked_once_and_the_user_is_told(self):
         unusable = Containers(usable=False, detail="permission denied while trying to connect to the Docker daemon socket")

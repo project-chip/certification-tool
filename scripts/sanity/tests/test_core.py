@@ -506,6 +506,13 @@ class DockerCheck(unittest.TestCase):
         text = PS_UP + "old-backend-1\tExited (137) 9 days ago\tbackend\n"
         self.assertEqual(check_services(self.rows(text)), [])
 
+    def test_none_running_tells_a_stopped_th_from_a_partly_broken_one(self):
+        from th_sanity.backend import none_running
+        self.assertTrue(none_running([]))
+        self.assertTrue(none_running(self.rows("certification-tool-backend-1\tExited (0) 1 hour ago\tbackend\n")))
+        self.assertTrue(none_running(self.rows("certification-tool-frontend-1\tUp 1 hour\tfrontend\n")))  # frontend is not required
+        self.assertFalse(none_running(self.rows(PS_UP.replace("Up 2 hours (healthy)", "Exited (1) 1 minute ago"))))  # proxy and db are up
+
     def test_read_containers_reports_why_docker_is_unusable(self):
         from th_sanity.backend import read_containers
         import subprocess as sp
