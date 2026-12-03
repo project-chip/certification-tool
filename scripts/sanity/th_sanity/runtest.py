@@ -66,7 +66,7 @@ def missing_inline_params(sent: Dict[str, str], echoed: Dict[str, str]) -> Dict[
 def run_test(s: Session, sid: str, group: str, test: str, expect: str, answers: List[dict], dut: Optional[str],
              dut_start: str, config: Optional[str] = None, timeout: Optional[int] = None,
              text_answers: Optional[List[dict]] = None, test_args: Optional[List[str]] = None,
-             pics_folder: Optional[str] = None) -> Optional[int]:
+             pics_folder: Optional[str] = None, actions: Optional[List[dict]] = None) -> Optional[int]:
     """Start the DUT (if the test needs one), run `test`, record PASS/FAIL, return the new execution id.
 
     A step passes only when th-cli finished by itself and the outcome (pass/fail) equals `expect`.
@@ -75,6 +75,12 @@ def run_test(s: Session, sid: str, group: str, test: str, expect: str, answers: 
     s.results.begin(sid)
     timeout = timeout or s.run_timeout
     sdir = s.step_dir(group, sid)
+    if actions:  # controller commands answer prompts: refuse up front when the controller cannot run
+        err = s.controller.check() if s.controller else 'the entry has "controller_actions" but the manifest has no "controller" section'
+        if err:
+            s.record(sid, group, FAIL, f"INFRA: {err}")
+            return None
+        s.controller.log_path = os.path.join(sdir, "controller.log")
     if dut:
         err = s.start_dut(dut, fresh=(dut_start != "reuse"), step_dir=sdir)
         if err:
@@ -92,7 +98,7 @@ def run_test(s: Session, sid: str, group: str, test: str, expect: str, answers: 
         args += ["--", *merge_repeated_flags(test_args)]
     cmd, dut_cmd = shell_join(args), (getattr(s.dut, "last_command", "") if dut else "")
     out, rc, why = s.prompts.run(args, answers + s.m.get("default_prompt_answers", []), timeout,
-                                 transcript=os.path.join(sdir, "transcript.out"), text_rules=text_answers,
+                                 transcript=os.path.join(sdir, "transcript.out"), text_rules=text_answers, actions=actions,
                                  transcript_notes=[f"DUT started with: {dut_cmd}"] if dut_cmd else None)
     log = (re.findall(r"Log output in:?\s*(\S+)", out) or [""])[-1]
     if log and os.path.isfile(log):  # keep th-cli's own run log with the step it belongs to

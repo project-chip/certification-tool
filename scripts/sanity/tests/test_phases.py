@@ -823,6 +823,43 @@ class PicsFolder(unittest.TestCase):
         self.assertLess(a.index("-c"), a.index("-p"))
         self.assertLess(a.index("-p"), a.index("--"))
 
+    def test_controller_actions_need_a_usable_controller_before_anything_starts(self):
+        prompts = FakePrompts()
+        s = make_session(prompts=prompts, controller={"binary": "no-such-chip-tool"})
+        actions = [{"match": "Please commission", "before": [["pairing", "code", "{node}", "@pairing_code"]]}]
+        run_test(s, "run-x", "suites", "TC-CC-3.4", "pass", [], None, "fresh", actions=actions)
+        self.assertEqual(status_of(s, "run-x"), FAIL)
+        self.assertIn("controller not found", s.results.steps[-1]["detail"])
+        self.assertEqual(prompts.calls, [])  # th-cli was never started, so no test run was left waiting
+
+    def test_controller_actions_without_a_controller_section_fail_clearly(self):
+        s = make_session()
+        run_test(s, "run-x", "suites", "TC-CC-3.4", "pass", [], None, "fresh", actions=[{"match": "x"}])
+        self.assertIn('no "controller" section', s.results.steps[-1]["detail"])
+
+    def test_controller_actions_are_passed_to_the_prompt_driver(self):
+        prompts = FakePrompts(("Results: 1 passed\n", 0, ""))
+        d = tempfile.mkdtemp()
+        binary = os.path.join(d, "chip-tool")
+        open(binary, "w").close()
+        os.chmod(binary, 0o755)
+        s = make_session(prompts=prompts, apps_dir=d, controller={"binary": "chip-tool"})
+        actions = [{"match": "Please commission", "before": [["pairing", "code", "{node}", "@pairing_code"]]}]
+        run_test(s, "run-x", "suites", "TC-CC-3.4", "pass", [], None, "fresh", actions=actions)
+        self.assertEqual(prompts.calls[0]["actions"], actions)
+        self.assertEqual(s.controller.log_path, os.path.join(s.step_dir("suites", "run-x"), "controller.log"))
+
+    def test_the_simulated_manifest_entry_is_wired_to_the_controller(self):
+        with open(os.path.join(os.path.dirname(__file__), "..", "manifest.json")) as f:
+            m = json.load(f)
+        e = next(x for x in m["suites"] if x["id"] == "yaml-simulated")
+        self.assertEqual((e["suite"], e["test"], e["dut"]), ("FirstAppSuite", "TC-CC-3.4", None))
+        self.assertIn("controller", m)
+        self.assertNotIn("FirstAppSuite", [x["suite"] for x in m["excluded"]])
+        answers = " ".join(r["choose"] for r in e["prompt_answers"])
+        self.assertIn("pairing successful", answers.lower())
+        self.assertIn("decommission successful", answers.lower())
+
     def test_no_pics_folder_means_no_p_flag(self):
         prompts = FakePrompts(("Results: 1 passed\n", 0, ""))
         run_test(make_session(prompts=prompts), "run-x", "suites", "TC-1", "pass", [], None, "fresh")

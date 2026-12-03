@@ -39,7 +39,8 @@ def run(s: Session) -> None:
         eid = run_test(s, f"run-{sid}", "suites", e["test"], e.get("expect", "pass"), e.get("prompt_answers", []),
                        e.get("dut"), e.get("dut_start", "fresh"), config=s.abs_path(e.get("config")),
                        text_answers=e.get("text_answers"), test_args=e.get("test_args"),
-                       pics_folder=s.abs_path(e.get("pics_folder")))
+                       pics_folder=s.abs_path(e.get("pics_folder")),
+                       actions=e.get("controller_actions"))
         done[sid] = s.results.steps[-1]["status"] if len(s.results.steps) > n else FAIL
         if eid and done[sid] == PASS:
             s.exec_ids[sid] = eid

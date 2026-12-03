@@ -79,6 +79,7 @@ One test per suite (`suites[]`):
 |---|---|---|---|
 | `yaml-chip-tool` | FirstChipToolSuite | `TC-ACE-1.1` | all-clusters |
 | `yaml-manual` | FirstManualSuite | `TC-ACT-2.1` | none (every prompt accepted as PASS) |
+| `yaml-simulated` | FirstAppSuite | `TC-CC-3.4` | none from the harness: the TH starts chip-app1, the harness plays the DUT with `chip-tool` (see below) |
 | `onboarding-payload` | OnboardingPayloadTestSuite | `TC-DD-1.1` | all-clusters (QR code taken from the DUT's log) |
 | `python-auto-commissioning` | Python Testing Suite - Auto commissioning | `TC_ACE_1_3` | all-clusters |
 | `python-mandatories` | Python Testing Suite - Mandatories | `TC_IDM_12_1` | all-clusters (wildcard read + device dump, no conformance judgement) |
@@ -97,7 +98,20 @@ Custom (side-loaded) tests (`custom[]`), each copied from the SDK folder into th
 | `python-no-auto-commissioning` | Python | `TC_CGEN_2_5` | Python Testing Suite - No auto commissioning-custom | run |
 | `python-old-format` | Python | `TC_ACE_1_2` | Python Testing Suite - Old script format-custom | run |
 
-Excluded on purpose: `FirstAppSuite` (simulated YAML needs an external controller to commission the chip-app).
+**Simulated YAML (`yaml-simulated`).** The DUT of these tests is a *client*. The TH starts `chip-app1` itself, prints its
+Manual Pairing Code, and asks the user to commission it with a controller and, at the end, to decommission it. The harness
+does what the user does by hand, with `chip-tool` from `apps_dir` (`"controller"` in the manifest):
+
+1. at *Please commission…*: `chip-tool pairing code 1 <Manual Pairing Code read from the th-cli output>`, then it chooses
+   *Pairing successful*, waits 3 s and runs `chip-tool onoff on 1 1`;
+2. at *Please decommission…*: `chip-tool pairing unpair 1`, then it chooses *Decommission successful*.
+
+Every controller command and its output go to `controller.log` in the step folder. A missing `chip-tool`, a command that
+exits non-zero, or a missing pairing code fails the step as INFRA, and th-cli is not left waiting. The project the harness
+creates has **no PICS**, so the TH marks every step except the precondition `NOT_APPLICABLE`: the test checks the simulated
+path (chip-app1, prompts, commissioning by an external controller, decommissioning), not the colour-control behaviour.
+Adding the CC PICS (`CC.C`, `CC.C.F00`, `CC.C.A0000`, `CC.C.C00..C03.Tx`) would run the rest, and then the controller
+would also have to send `move-to-hue`, `move-hue`, `step-hue` and `stop-move-step`.
 Abort-while-running uses `python-auto-commissioning`, aborted 8 s after the runner reports `running`.
 
 Typical edits: swap a suite's `test` for a faster or more representative one (`--list-suites` shows valid ids), add a
@@ -164,7 +178,7 @@ does not abandon the remaining cleanup steps.
 * A step is **PASS** only if it ran *and* matched its expectation.
 * **FAIL**: it ran and did not match, or infrastructure broke (DUT did not start, unhandled prompt, timeout, no results line).
 * **NOT_RUN**: it did not run. This makes the verdict **NO-GO** unless the step id starts with `excluded-`
-  (an explicit, reasoned exclusion in the manifest).
+  (an explicit, reasoned exclusion in the manifest) or the manifest asks for it (`run: false` on a custom fixture).
 * **GO** = no FAIL and no unexplained NOT_RUN.
 * **Exit code 0 is not enough for a pass.** `th-cli` exits 0 when nothing failed, which includes a test that was skipped or
   not applicable. A test only passes if the `Results:` summary says `passed`; anything else is reported as
@@ -263,6 +277,7 @@ neither reported nor killed.
   "th_cli": "th-cli",                  // executable
   "th_root": "~/certification-tool",   // used in custom fixture paths as {th_root}
   "apps_dir": "~/apps",                // where DUT binaries live
+  "controller": { "binary": "chip-tool", "node_id": 1, "timeout_s": 120 },  // plays the DUT in simulated tests (optional)
   "default_run_timeout_s": 900,        // per test run
 
   "dut_profiles": {
@@ -278,7 +293,7 @@ neither reported nor killed.
   },
 
   "suites": [ /* one entry per suite, see below */ ],
-  "excluded": [ { "suite": "FirstAppSuite", "reason": "…" } ],
+  "excluded": [ { "suite": "SomeSuite", "reason": "…" } ],   // empty by default: every suite is covered
   "abort_run": { "from": "python-auto-commissioning", "after_s": 8 },
   "cleanup": { "project_name_regex": "…", "max_delete": 25 },
   "default_prompt_answers": [ /* rules, see below */ ],
@@ -459,8 +474,10 @@ the factory-reset `wipe` is disabled in tests, so they never touch a real app or
 
 * **One test per suite is a smoke test**, not coverage (see the top of this file).
 * **Hardware-dependent suites** (BLE, Thread, Wi-Fi, NFC pairing) cannot run against a plain all-clusters app.
-  Exclude them with a reason; they will show as `NOT_RUN`, never as PASS. The simulated YAML suite (`FirstAppSuite`)
-  needs an external controller to commission the chip-app and is excluded the same way.
+  Exclude them with a reason; they will show as `NOT_RUN`, never as PASS.
+* **The simulated YAML test only covers the precondition** without PICS (the other steps are `NOT_APPLICABLE`), and
+  `chip-tool` must be in `apps_dir`. Untested: whether `onoff on` sent 3 s after the commissioning answer always arrives
+  once the TH waits for it (it worked when done by hand).
 * **`th-cli rescan-tests` does not load custom YAML tests (observed on TH v2.16-beta3+winter2026, explained by the code).**
   After copying three YAML files into the custom folder, the rescan reported 5 collections, no Custom YAML collection, and
   listed only `.py` files under "Custom files". In the backend: `rescan()` calls `initialize_python_tests()`, which rebuilds the

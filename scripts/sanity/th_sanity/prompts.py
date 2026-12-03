@@ -15,6 +15,7 @@ import time
 from typing import List, Optional, Tuple
 
 from . import console
+from .controller import Controller, find_pairing_code
 from .thcli import ThCli, shell_join, strip
 
 PROMPT_TRIGGER = "Please enter a number for an option above"
@@ -74,7 +75,8 @@ def file_tail(path: str) -> str:
 
 
 class PromptDriver:
-    def __init__(self, th: ThCli, results, dut) -> None:
+    def __init__(self, th: ThCli, results, dut, controller: Optional[Controller] = None) -> None:
+        self.controller = controller
         self.th, self.results, self.dut = th, results, dut
         self.last_qr: Optional[str] = None
 
@@ -98,9 +100,26 @@ class PromptDriver:
             return hex(qr_discriminator(self.last_qr)) if self.last_qr else None
         return value
 
+    def controller_commands(self, commands: List[List[str]], output: str) -> str:
+        """Run controller commands (see controller.py). Returns "" when all succeeded, else why the run must stop."""
+        if self.controller is None:
+            return "CONTROLLER: the manifest asks for controller actions but has no \"controller\" section"
+        for cmd in commands:
+            args = self.controller.expand(cmd, find_pairing_code(output))
+            if args is None:
+                return "CONTROLLER: the Manual Pairing Code was not found in the th-cli output before this prompt"
+            ok, text = self.controller.run(args)
+            console.note(f"controller: {os.path.basename(self.controller.binary)} {' '.join(args)} -> "
+                         f"{'ok' if ok else 'FAILED'}")
+            if not ok:
+                return (f"CONTROLLER: `{os.path.basename(self.controller.binary)} {' '.join(args)}` failed:\n"
+                        + text.strip()[-500:])
+        return ""
+
     def run(self, args: List[str], rules: List[dict], timeout: int, idle: int = 180,
             transcript: Optional[str] = None, text_rules: Optional[List[dict]] = None,
-            transcript_notes: Optional[List[str]] = None) -> Tuple[str, int, str]:
+            transcript_notes: Optional[List[str]] = None, actions: Optional[List[dict]] = None
+            ) -> Tuple[str, int, str]:
         """Returns (output, exit code, reason). A non-empty reason means the run did not end by itself
         (unhandled prompt, timeout, idle); the backend run is then aborted so the next step is not blocked."""
         master, slave = pty.openpty()
@@ -149,6 +168,12 @@ class PromptDriver:
                             os.write(master, (ans + "\n").encode())
                             since_answer = len(buf)
                         elif PROMPT_TRIGGER in pending:
+                            action = next((a for a in (actions or []) if re.search(a["match"], current_prompt(pending))),
+                                          None)
+                            if action:  # e.g. commission the accessory with the controller before choosing "successful"
+                                why = self.controller_commands(action.get("before", []), buf)
+                                if why:
+                                    break
                             num = answer_for(pending, rules)
                             if num is None:
                                 upto = pending[:pending.index(PROMPT_TRIGGER) + len(PROMPT_TRIGGER)]
@@ -157,6 +182,11 @@ class PromptDriver:
                                 break
                             os.write(master, (num + "\n").encode())
                             since_answer = len(buf)
+                            if action and action.get("after"):
+                                time.sleep(action.get("after_delay_s", 0))  # let the TH reach the step that waits
+                                why = self.controller_commands(action["after"], buf)
+                                if why:
+                                    break
                 if cli_log and os.path.exists(cli_log):
                     size = os.path.getsize(cli_log)
                     if size != cli_log_size:

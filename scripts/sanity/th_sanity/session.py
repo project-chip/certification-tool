@@ -4,6 +4,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .dut import DutError, DutManager
+from .controller import Controller
 from .prompts import PromptDriver
 from .results import FAIL, PASS, Results
 from .thcli import ThCli, shell_join  # noqa: F401  (shell_join is re-exported for the phases)
@@ -33,7 +34,11 @@ class Session:
         self.results = Results()
         self.th = th or ThCli(manifest.get("th_cli", "th-cli"))
         self.dut = dut or DutManager(manifest.get("dut_profiles", {}), manifest.get("apps_dir", "~/apps"), out_dir)
-        self.prompts = prompts or PromptDriver(self.th, self.results, self.dut)
+        cfg = manifest.get("controller")  # chip-tool, plays the DUT in simulated tests; optional
+        apps = os.path.expanduser(manifest.get("apps_dir", "~/apps"))
+        self.controller = Controller(os.path.join(apps, os.path.expanduser(cfg.get("binary", "chip-tool"))), apps,
+                                     cfg.get("node_id", 1), cfg.get("timeout_s", 120)) if cfg else None
+        self.prompts = prompts or PromptDriver(self.th, self.results, self.dut, self.controller)
         # state shared between phases
         self.project_id: Optional[int] = None
         self.extra_projects: List[int] = []

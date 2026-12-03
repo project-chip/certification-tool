@@ -3,6 +3,7 @@
   "th_cli": "th-cli",
   "th_root": "~/certification-tool",
   "apps_dir": "~/apps",
+  "controller": {"binary": "chip-tool", "node_id": 1, "timeout_s": 120},
   "default_run_timeout_s": 900,
   "dut_profiles": {
     "all-clusters": {
@@ -22,6 +23,14 @@
     {"id": "yaml-chip-tool", "suite": "FirstChipToolSuite", "test": "TC-ACE-1.1", "dut": "all-clusters", "dut_start": "fresh", "expect": "pass"},
     {"id": "yaml-manual", "suite": "FirstManualSuite", "test": "TC-ACT-2.1", "dut": null, "expect": "pass",
      "prompt_answers": [{"match": ".", "choose": "(?i)^(pass|yes|ok|done|continue|y)$"}]},
+    {"id": "yaml-simulated", "suite": "FirstAppSuite", "test": "TC-CC-3.4", "dut": null, "expect": "pass",
+     "_comment": "The TH starts chip-app1 itself; the harness plays the DUT with chip-tool (apps_dir/controller.binary). Without PICS only the precondition step runs (the rest is NOT_APPLICABLE), so this checks the simulated path, not the colour-control behaviour.",
+     "prompt_answers": [{"match": "Please commission", "choose": "(?i)^pairing successful$"},
+                        {"match": "Please decommission", "choose": "(?i)^decommission successful$"}],
+     "controller_actions": [
+       {"match": "Please commission", "before": [["pairing", "code", "{node}", "@pairing_code"]],
+        "after": [["onoff", "on", "{node}", "1"]], "after_delay_s": 3},
+       {"match": "Please decommission", "before": [["pairing", "unpair", "{node}"]]}]},
     {"id": "onboarding-payload", "suite": "OnboardingPayloadTestSuite", "test": "TC-DD-1.1", "dut": "all-clusters", "dut_start": "fresh", "expect": "pass",
      "text_answers": [{"match": "QR code payload", "value": "@dut_qr"}, {"match": "12-bit discriminator", "value": "@qr_disc"}]},
     {"id": "python-auto-commissioning", "suite": "Python Testing Suite - Auto commissioning", "test": "TC_ACE_1_3", "dut": "all-clusters", "dut_start": "fresh", "expect": "pass"},
@@ -36,9 +45,7 @@
   ],
   "abort_run": {"from": "python-auto-commissioning", "after_s": 8},
   "cleanup": {"project_name_regex": "^sanity-(?:harness-)?\\d{9,}(?:-renamed)?(?:[ _(\\-].*)?$", "max_delete": 25},
-  "excluded": [
-    {"suite": "FirstAppSuite", "reason": "Simulated YAML (DUT is chip-app run by the TH); needs an external controller to commission it, not automatable here"}
-  ],
+  "excluded": [],
   "default_prompt_answers": [
     {"match": "Should the DUT be commissioned", "choose": "(?i)^yes$"},
     {"match": "reuse the previous commissioning", "choose": "(?i)^no$"},

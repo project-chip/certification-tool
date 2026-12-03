@@ -7,6 +7,7 @@ import unittest
 
 from fakes import FakeTh, make_session  # noqa: F401  (also sets sys.path)
 from th_sanity import prompts
+from th_sanity.controller import Controller, find_pairing_code
 from th_sanity.dut import DutError, DutManager, list_processes, parse_ps
 from th_sanity.prompts import PromptDriver, answer_for, qr_discriminator
 from th_sanity.results import FAIL, NOT_RUN, PASS, Results
@@ -628,3 +629,112 @@ class ResultsVerdict(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+SIMULATED_TH = (
+    'printf "CHIP Server Information:\\n- Node ID: 0x4b6a\\n- Manual Pairing Code: 34970112332\\n'
+    '=====\\nPlease commission with the device using a controller:\\n  1: Pairing successful\\n  2: Pairing Failed\\n'
+    'Please enter a number for an option above: "; read a; echo "COMMISSION_ANSWER=$a"; '
+    'printf "=====\\nPlease decommission with the device using a controller:\\n  1: Decommission successful\\n'
+    '  2: Decommission Failed\\nPlease enter a number for an option above: "; read b; echo "DECOMMISSION_ANSWER=$b"')
+SIMULATED_RULES = [{"match": "Please commission", "choose": "(?i)^pairing successful$"},
+                   {"match": "Please decommission", "choose": "(?i)^decommission successful$"}]
+SIMULATED_ACTIONS = [
+    {"match": "Please commission", "before": [["pairing", "code", "{node}", "@pairing_code"]],
+     "after": [["onoff", "on", "{node}", "1"]]},
+    {"match": "Please decommission", "before": [["pairing", "unpair", "{node}"]]}]
+
+
+class FakeController:
+    """Records what the driver asked the controller to do, and what the th-cli side had printed by then."""
+
+    def __init__(self, fail_on=None):
+        self.binary, self.fail_on, self.calls = "/apps/chip-tool", fail_on, []
+        self.node_id = 1
+        self.real = Controller("/apps/chip-tool", "/apps", 1)
+
+    def expand(self, args, code):
+        return self.real.expand(args, code)
+
+    def run(self, args):
+        self.calls.append(args)
+        return (False, "boom") if args[:2] == self.fail_on else (True, "ok")
+
+
+class SimulatedController(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.controller = FakeController()
+        self.driver = PromptDriver(FakeTh(), Results(), type("D", (), {"log_path": None})(), self.controller)
+
+    def run_th(self, body=SIMULATED_TH, rules=SIMULATED_RULES, actions=SIMULATED_ACTIONS):
+        path = os.path.join(self.tmp, "fake-th-cli.sh")
+        with open(path, "w") as f:
+            f.write(body)
+        return self.driver.run(["bash", path], rules, 30, idle=10, actions=actions)
+
+    def test_finds_the_pairing_code_in_the_th_output(self):
+        out = "Node ID: 0x4b6a25a05d68df66\n- Manual Pairing Code: 34970112332\n"
+        self.assertEqual(find_pairing_code(out), "34970112332")
+        self.assertEqual(find_pairing_code("Manual Pairing Code: 1\nManual Pairing Code: 22"), "22")  # the latest
+        self.assertIsNone(find_pairing_code("nothing here"))
+
+    def test_commissions_with_the_printed_code_then_answers_then_sends_on_and_finally_unpairs(self):
+        out, _, why = self.run_th()
+        self.assertEqual(why, "")
+        self.assertEqual(self.controller.calls, [["pairing", "code", "1", "34970112332"], ["onoff", "on", "1", "1"],
+                                                 ["pairing", "unpair", "1"]])
+        self.assertIn("COMMISSION_ANSWER=1", out)     # 'Pairing successful', not 'Pairing Failed'
+        self.assertIn("DECOMMISSION_ANSWER=1", out)
+
+    def test_a_failing_controller_command_stops_the_run_and_does_not_answer_the_prompt(self):
+        self.controller.fail_on = ["pairing", "code"]
+        out, _, why = self.run_th()
+        self.assertTrue(why.startswith("CONTROLLER:"), why)
+        self.assertIn("pairing code 1 34970112332", why)
+        self.assertNotIn("COMMISSION_ANSWER", out)
+
+    def test_missing_pairing_code_is_reported(self):
+        _, _, why = self.run_th(body=SIMULATED_TH.replace("Manual Pairing Code", "Something Else"))
+        self.assertIn("Manual Pairing Code was not found", why)
+
+    def test_actions_without_a_controller_section_stop_the_run(self):
+        self.driver.controller = None
+        _, _, why = self.run_th()
+        self.assertIn('no "controller" section', why)
+
+    def test_prompts_without_an_action_are_answered_as_before(self):
+        out, _, why = self.run_th(actions=None)
+        self.assertEqual(why, "")
+        self.assertEqual(self.controller.calls, [])
+        self.assertIn("COMMISSION_ANSWER=1", out)
+
+
+class ControllerBinary(unittest.TestCase):
+    def test_check_says_what_is_wrong_with_the_path(self):
+        d = tempfile.mkdtemp()
+        self.assertIn("directory", Controller(d, d).check())
+        self.assertIn("not found", Controller(os.path.join(d, "chip-tool"), d).check())
+        path = os.path.join(d, "chip-tool")
+        open(path, "w").close()
+        self.assertIn("not executable", Controller(path, d).check())
+        os.chmod(path, 0o755)
+        self.assertIsNone(Controller(path, d).check())
+
+    def test_expand_substitutes_node_and_requires_a_known_pairing_code(self):
+        c = Controller("/x/chip-tool", "/x", node_id=7)
+        self.assertEqual(c.expand(["pairing", "code", "{node}", "@pairing_code"], "123"), ["pairing", "code", "7", "123"])
+        self.assertIsNone(c.expand(["pairing", "code", "{node}", "@pairing_code"], None))
+        self.assertEqual(c.expand(["onoff", "on", "{node}", "1"], None), ["onoff", "on", "7", "1"])
+
+    def test_every_command_and_its_output_is_logged_and_a_nonzero_exit_is_a_failure(self):
+        d = tempfile.mkdtemp()
+        done = type("R", (), {"returncode": 1, "stdout": "partial", "stderr": "error text"})()
+        c = Controller("/x/chip-tool", d, runner=lambda *a, **k: done)
+        c.log_path = os.path.join(d, "controller.log")
+        ok, text = c.run(["pairing", "code", "1", "123"])
+        self.assertFalse(ok)
+        self.assertIn("error text", text)
+        logged = open(c.log_path).read()
+        self.assertIn("$ /x/chip-tool pairing code 1 123", logged)
+        self.assertIn("exit code: 1", logged)
