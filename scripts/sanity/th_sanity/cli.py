@@ -5,6 +5,7 @@ Runs on the TH host (needs th-cli, a running backend and the DUT apps in ~/apps)
     python3 scripts/sanity/run_sanity.py --version-label v2.17-beta1
     python3 scripts/sanity/run_sanity.py --dry-run     # coverage gate + read-only commands only
     python3 scripts/sanity/run_sanity.py --list-suites # suite/test ids to put in manifest.json
+    python3 scripts/sanity/run_sanity.py --list        # what --only and --phase accept
 
 What it does, in order:
   0. Pre-flight: delete sanity projects left behind by earlier sessions.
@@ -38,23 +39,52 @@ from .report import write_report
 from .results import FAIL, NOT_RUN
 from .session import Session, StopRun
 
-# (title, function) in execution order; the pre-flight cleanup runs before phase 1.
+# (name for --phase, title, function) in execution order; the pre-flight cleanup runs before phase 1.
 PHASES = [
-    ("CLI commands", cli_commands.run),
-    ("Coverage gate", coverage.run),
-    ("Test suites (one test per suite)", suites.run),
-    ("Custom tests (YAML + Python)", custom.run),
-    ("CLI commands on executions and runs", lambda s: (executions.run(s), abort.run(s))),
+    ("cli", "CLI commands", lambda s: cli_commands.run(s)),
+    ("coverage", "Coverage gate", lambda s: coverage.run(s)),
+    ("suites", "Test suites (one test per suite)", lambda s: suites.run(s)),
+    ("custom", "Custom tests (YAML + Python)", lambda s: custom.run(s)),
+    ("executions", "CLI commands on executions and runs", lambda s: (executions.run(s), abort.run(s))),
 ]
+PHASE_NAMES = [n for n, _, _ in PHASES]
 
 
-def _focused(s: Session) -> None:
-    """--only: create the throwaway project, then run just the chosen suite entries."""
-    if not s.dry_run:
-        cli_commands.create_project(s)
-        if s.project_id is None:
-            return
-    suites.run(s)
+def resolve_only(entries: List[dict], tokens: List[str]) -> Tuple[set, List[str]]:
+    """Suite entries chosen by --only. A token may be an entry id (`python-old-format`), a test id (`TC_ACE_1_2`, which
+    selects every entry that runs it) or a suite name (`FirstAppSuite`); case does not matter. Entries that a chosen
+    entry depends on are added, because they have to run first. Returns (entry ids, tokens that matched nothing)."""
+    chosen, unknown = set(), []
+    for tok in tokens:
+        t = tok.strip().lower()
+        hit = [e["id"] for e in entries if t in (e["id"].lower(), e["test"].lower(), e["suite"].lower())]
+        if not hit:
+            unknown.append(tok)
+        chosen.update(hit)
+    by_id = {e["id"]: e for e in entries}
+    queue = list(chosen)
+    while queue:
+        dep = by_id[queue.pop()].get("depends_on")
+        if dep and dep in by_id and dep not in chosen:
+            chosen.add(dep)
+            queue.append(dep)
+    return chosen, unknown
+
+
+def resolve_phases(names: List[str]) -> Tuple[List[str], List[str]]:
+    """Phases chosen by --phase, in execution order, and the names that are not phases."""
+    wanted = [n.strip().lower() for n in names if n.strip()]
+    return [n for n in PHASE_NAMES if n in wanted], [n for n in wanted if n not in PHASE_NAMES]
+
+
+def list_entries(manifest: dict) -> str:
+    """What --only and --phase accept, for --list and the end of --help."""
+    rows = [f"  {e['id']:<38} {e['test']:<14} {e['suite']}" + (f"   (needs {e['depends_on']})" if e.get("depends_on") else "")
+            for e in manifest.get("suites", [])]
+    return ("--only takes any of these, comma separated: the id in the first column, the test, or the suite name\n"
+            "(a suite name or a test shared by several entries selects all of them)\n\n"
+            f"  {'ID':<38} {'TEST':<14} SUITE\n" + "\n".join(rows) +
+            f"\n\n--phase takes: {', '.join(PHASE_NAMES)}  (comma separated; 'executions' also needs 'suites')")
 
 
 def confirm_start(existing: Optional[List[Tuple[int, str]]] = None) -> bool:
@@ -81,7 +111,19 @@ def confirm_start(existing: Optional[List[Tuple[int, str]]] = None) -> bool:
 
 
 def build_parser(default_manifest: str) -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    epilog = "Examples:\n" + "\n".join((
+        "  run_sanity.py --version-label v2.17-beta1            the full run (about 10 min), the release verdict",
+        "  run_sanity.py --only TC_ACE_1_2                      one test, by test id",
+        "  run_sanity.py --only FirstAppSuite,yaml-manual       a suite name and an entry id",
+        "  run_sanity.py --phase cli                            only the CLI commands",
+        "  run_sanity.py --phase suites,custom --only yaml-chip-tool",
+        "  run_sanity.py --dry-run                              validate the manifest, runs no test"))
+    try:
+        with open(default_manifest) as f:
+            epilog += "\n\n" + list_entries(json.load(f))
+    except (OSError, ValueError, KeyError):
+        pass
+    ap = argparse.ArgumentParser(description=__doc__, epilog=epilog, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", default=default_manifest)
     ap.add_argument("--out-dir", default="sanity_reports")
     ap.add_argument("--dry-run", action="store_true", help="coverage gate and read-only CLI commands only")
@@ -89,9 +131,14 @@ def build_parser(default_manifest: str) -> argparse.ArgumentParser:
     ap.add_argument("--yes", action="store_true", help="skip the 'close the TH UI' confirmation (unattended runs)")
     ap.add_argument("--kill-existing", action="store_true",
                     help="stop a DUT app (e.g. chip-all-clusters-app) that is already running instead of refusing to start")
-    ap.add_argument("--only", default="", metavar="ID[,ID...]",
-                    help="focused run: only these suites[] entries (plus the entries they depend on); skips the CLI, custom and "
-                         "execution phases, so it is NOT a release verdict. Use it to iterate on a failing suite")
+    ap.add_argument("--only", default="", metavar="NAME[,NAME...]",
+                    help="focused run: only these suite entries, given by entry id, test id or suite name (see --list); the "
+                         "entries they depend on are added. Alone it runs the suites phase only. NOT a release verdict")
+    ap.add_argument("--phase", default="", metavar="PHASE[,PHASE...]",
+                    help=f"focused run: only these phases ({', '.join(PHASE_NAMES)}). Combine with --only to limit the suites "
+                         "phase. 'executions' operates on a run that passed in this same run, so it needs 'suites'. "
+                         "NOT a release verdict")
+    ap.add_argument("--list", action="store_true", help="print what --only and --phase accept and exit (needs no backend)")
     ap.add_argument("--keep-project", choices=["auto", "always", "never"], default="auto",
                     help="keep the throwaway project after the run so failing commands can be re-run against it "
                          "(auto = only when the run did not end GO; the next run's pre-flight deletes it)")
@@ -118,21 +165,26 @@ def main(argv: Optional[List[str]] = None) -> int:
     run_dir = os.path.join(a.out_dir, "sanity_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S") + (f"_{label}" if label else ""))
     s = Session(manifest, os.path.dirname(os.path.abspath(a.manifest)), run_dir, a.dry_run)
 
+    if a.list:
+        print(list_entries(manifest))
+        return 0
     if a.only:
-        wanted = [x.strip() for x in a.only.split(",") if x.strip()]
-        known = {e["id"]: e for e in manifest["suites"]}
-        bad = [x for x in wanted if x not in known]
-        if bad:
-            print(f" Unknown suite entry id(s) for --only: {', '.join(bad)}\n Valid ids: {', '.join(known)}", file=sys.stderr)
+        chosen, unknown = resolve_only(manifest["suites"], a.only.split(","))
+        if unknown:
+            print(f" Nothing matches --only {', '.join(unknown)}.\n\n{list_entries(manifest)}", file=sys.stderr)
             return 2
-        chosen, queue = set(), list(wanted)
-        while queue:  # an entry that depends on another needs it to run first
-            sid = queue.pop()
-            if sid not in chosen:
-                chosen.add(sid)
-                if known[sid].get("depends_on"):
-                    queue.append(known[sid]["depends_on"])
         s.only = chosen
+    if a.phase:
+        s.phases, unknown = resolve_phases(a.phase.split(","))
+        if unknown or not s.phases:
+            print(f" Not a phase: {', '.join(unknown) or a.phase}. Phases: {', '.join(PHASE_NAMES)}", file=sys.stderr)
+            return 2
+        if "executions" in s.phases and "suites" not in s.phases:
+            print(" --phase executions operates on a test run that passed in this same run, so it needs 'suites' too "
+                  "(use --only to run just one suite entry).", file=sys.stderr)
+            return 2
+    elif s.only is not None:
+        s.phases = ["suites"]  # --only alone: just the chosen suite entries
 
     # Every step talks to the TH through th-cli. With the containers down they would all fail one by one, so ask
     # Docker first. (That the API answers is itself tested in phase 1, with `th-cli test-runner-status`.)
@@ -212,7 +264,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                      "Either the label is wrong or the wrong TH build is deployed; this report would be mislabelled")
         if not a.no_preclean:
             preclean.preclean(s)
-        phases = PHASES if s.only is None else [("Focused: " + ", ".join(sorted(s.only)), _focused)]
+        phases = [(t, f) for name, t, f in PHASES if s.phases is None or name in s.phases]
+        if s.phases is not None and "cli" not in s.phases and not a.dry_run:
+            cli_commands.create_project(s)  # the phase that makes the throwaway project is not running; the others need it
+            if s.project_id is None:
+                phases = []
         for n, (title, fn) in enumerate(phases, 1):
             s.results.phase(n, title, len(phases))
             fn(s)

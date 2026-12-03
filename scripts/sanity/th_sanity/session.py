@@ -47,6 +47,17 @@ class Session:
         self.live: Dict[str, set] = {}  # suite public_id -> test public_ids currently in the TH
         self.versions: Dict[str, str] = {}  # parsed `th-cli --version`: the TH under test
         self.only: Optional[set] = None  # --only: ids of the suite entries to run (None = all)
+        self.phases: Optional[List[str]] = None  # --phase / --only: names of the phases to run (None = all)
+
+    @property
+    def focused(self) -> bool:
+        """A run limited with --only / --phase is not a release verdict."""
+        return self.only is not None or self.phases is not None
+
+    @property
+    def focus_text(self) -> str:
+        return ", ".join(x for x in (f"--only {', '.join(sorted(self.only))}" if self.only else "",
+                                     f"--phase {', '.join(self.phases)}" if self.phases else "") if x)
 
     # ---- files
     def step_dir(self, group: str, sid: str) -> str:

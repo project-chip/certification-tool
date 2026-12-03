@@ -59,7 +59,7 @@ def write_junit(path: str, s: Session, version: str) -> None:
 
 def _markdown(s: Session, version: str, go: bool, fails, unexpected) -> str:
     cats = s.results.by_category()
-    mode = "DRY RUN" if s.dry_run else ("FOCUSED (--only " + ", ".join(sorted(s.only)) + "): NOT a release verdict" if s.only else "FULL")
+    mode = "DRY RUN" if s.dry_run else (f"FOCUSED ({s.focus_text}): NOT a release verdict" if s.focused else "FULL")
     lines = [f"# TH sanity report - {version}", "", f"- Date: {os.path.basename(s.out_dir)}",
              f"- TH under test: {describe(s.versions)}", f"- Total time: {s.results.elapsed()}", f"- Mode: {mode}",
              f"- **Verdict: {'GO' if go else 'NO-GO'}**", f"- Live suites: {len(s.live)}", "",
@@ -106,7 +106,7 @@ def _print_summary(s: Session, go: bool, fails, unexpected) -> None:
             print(f"  {paint(SYMBOL[step['status']], STATUS_COLOR[step['status']])} {step['group']}/{step['id']}  {paint(why, 'dim')}")
         print(rule)
     print(" " + (paint("  GO  ", "bold", "inv", "green") if go else paint("  NO-GO  ", "bold", "inv", "red"))
-          + (paint("   focused run: not a release verdict", "yellow") if s.only else ""))
+          + (paint("   focused run: not a release verdict", "yellow") if s.focused else ""))
 
 
 def _point_latest_at(out_dir: str) -> None:
@@ -130,6 +130,7 @@ def write_report(s: Session, version: str) -> int:
         f.write(_markdown(s, version, go, fails, unexpected))
     with open(base + ".json", "w") as f:
         json.dump({"version": version, "th_versions": s.versions, "focused": sorted(s.only) if s.only else None,
+                   "phases": s.phases,
                    "verdict": "GO" if go else "NO-GO", "counts": counts(s.results.steps), "steps": s.results.steps}, f, indent=2)
     write_junit(base + ".xml", s, version)
     _print_summary(s, go, fails, unexpected)

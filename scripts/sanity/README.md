@@ -33,6 +33,21 @@ python3 scripts/sanity/run_sanity.py --dry-run
 python3 scripts/sanity/run_sanity.py --version-label v2.17-beta1
 ```
 
+`./scripts/sanity.sh` does the same with a shorter command, from any directory (it runs from the repository root, so
+`sanity_reports/` always lands there). It takes every option below:
+
+```bash
+./scripts/sanity.sh --help                          # options, examples, and everything --only / --phase accept
+./scripts/sanity.sh --list                          # the same list, without the options
+./scripts/sanity.sh --version-label v2.17-beta1     # full run (about 10 min): the release verdict
+./scripts/sanity.sh --only TC_ACE_1_2               # one test, by test id
+./scripts/sanity.sh --only FirstAppSuite            # one suite, by name
+./scripts/sanity.sh --only yaml-manual,python-mandatories
+./scripts/sanity.sh --phase cli                     # only the CLI commands
+```
+
+A run limited with `--only` or `--phase` is a **focused run**: it is marked as such in the report and is never a release verdict.
+
 The real run asks you to **close the TH web UI** and press Enter first (see [Safety behaviour](#safety-behaviour)).
 Exit code: `0` GO, `1` NO-GO, `2` refused to start or cancelled before anything was changed.
 
@@ -132,7 +147,9 @@ manifest against the live TH without running anything.
 | `--list-suites` | print live suites (id, size, sample test ids) and exit; creates no folder |
 | `--yes` | skip the "close the TH UI" confirmation (unattended runs; without a terminal it is required) |
 | `--kill-existing` | allow the harness to stop a DUT app that is already running (otherwise it refuses to start) |
-| `--only ID[,ID...]` | **focused run** for iterating on a failing suite: runs only those `suites[]` entries (plus the entries they `depends_on`) in a throwaway project and skips the CLI, custom and execution phases. The report is marked *not a release verdict*. Example: `--only python-mandatories` |
+| `--list` | print what `--only` and `--phase` accept (entry id, test id, suite name; phase names) and exit; needs no backend |
+| `--only NAME[,NAME...]` | **focused run** for iterating on a failing suite: runs only the `suites[]` entries that match, in a throwaway project. A name is an entry id (`python-mandatories`), a test id (`TC_ACE_1_2`; selects every entry that runs it) or a suite name (`FirstAppSuite`), case-insensitive. Entries they `depends_on` are added. Without `--phase` it skips every other phase. Only tests that are in the manifest can be selected: each one needs its DUT profile and answers. The report is marked *not a release verdict* |
+| `--phase PHASE[,PHASE...]` | **focused run**: only these phases, in their normal order: `cli`, `coverage`, `suites`, `custom`, `executions` (this one also runs the abort check). Combine with `--only` to limit the `suites` phase. `executions` works on a test run that passed in the same run, so it needs `suites`. Not a release verdict |
 | `--keep-project auto\|always\|never` | keep the throwaway project after the run so the commands in the report can be re-run against it (their `-i <id>` otherwise points at a deleted project). `auto` (default) keeps it only when the run did not end GO; the next run's pre-flight deletes it |
 | `--wait-backend SECONDS` | when the TH containers are not up yet (for example just started), keep checking `docker ps` for up to this long before refusing. Default 0: refuse at once |
 | `--live auto\|always\|never` | live status line at the bottom of the terminal: elapsed time, phase, counts so far (`✔ 10  ✘ 1  ○ 0`) and the step that is running with its own timer. `auto` = only on a real terminal, never when the `CI` variable is set, `TERM` is `dumb` or output is piped |

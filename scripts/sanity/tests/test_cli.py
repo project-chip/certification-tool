@@ -138,6 +138,47 @@ class StartupSafety(unittest.TestCase):
         self.assertEqual(report["focused"], ["a", "b"])
         self.assertIn("NOT a release verdict", open(os.path.join(self.out, sorted(os.listdir(self.out))[-1], "report.md")).read())
 
+    def test_only_accepts_a_test_id_or_a_suite_name_and_is_case_insensitive(self):
+        entries = [{"id": "a", "suite": "Old Suite", "test": "TC_X_1"}, {"id": "b", "suite": "Old Suite", "test": "TC_X_1",
+                                                                       "depends_on": "a"},
+                   {"id": "c", "suite": "Other", "test": "TC_Y_2"}]
+        self.assertEqual(cli.resolve_only(entries, ["tc_y_2"]), ({"c"}, []))
+        self.assertEqual(cli.resolve_only(entries, ["OLD SUITE"]), ({"a", "b"}, []))   # a suite name selects its entries
+        self.assertEqual(cli.resolve_only(entries, ["b"]), ({"a", "b"}, []))            # the dependency is added
+        self.assertEqual(cli.resolve_only(entries, ["c", "nope"]), ({"c"}, ["nope"]))
+
+    def test_phase_names_are_validated_and_run_in_execution_order(self):
+        self.assertEqual(cli.resolve_phases(["custom", "cli"]), (["cli", "custom"], []))
+        self.assertEqual(cli.resolve_phases(["cli", "bogus"]), (["cli"], ["bogus"]))
+
+    def test_list_prints_what_only_and_phase_accept_without_asking_the_backend(self):
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(cli, "wait_for_containers", side_effect=AssertionError("backend asked")):
+            code = cli.main(["--manifest", self.manifest, "--list"])
+        self.assertEqual(code, 0)
+        self.assertIn("--phase takes: cli, coverage, suites, custom, executions", out.getvalue())
+
+    def test_phase_runs_only_the_chosen_phases_and_the_report_says_so(self):
+        ran = []
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                mock.patch.object(cli.preclean, "preclean"), mock.patch.object(DutManager, "find_running", return_value=[]), \
+                mock.patch.object(ThCli, "run", return_value=(0, "")), \
+                mock.patch.object(cli.cli_commands, "run", side_effect=lambda s: ran.append("cli")), \
+                mock.patch.object(cli.custom, "run", side_effect=lambda s: ran.append("custom")), \
+                mock.patch.object(cli.suites, "run", side_effect=lambda s: ran.append("suites")):
+            cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--phase", "custom,cli", "--color", "never"])
+        self.assertEqual(ran, ["cli", "custom"])
+        run_dir = os.path.join(self.out, sorted(os.listdir(self.out))[-1])
+        self.assertEqual(json.load(open(os.path.join(run_dir, "report.json")))["phases"], ["cli", "custom"])
+        self.assertIn("--phase cli, custom", open(os.path.join(run_dir, "report.md")).read())
+
+    def test_phase_executions_without_suites_is_refused(self):
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            code = cli.main(["--manifest", self.manifest, "--out-dir", self.out, "--yes", "--phase", "executions"])
+        self.assertEqual(code, 2)
+        self.assertIn("needs 'suites'", err.getvalue())
+
     def test_a_focused_run_does_nothing_when_the_project_cannot_be_created(self):
         ran = []
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
@@ -322,7 +363,7 @@ class StopsWhenTheApiDoesNotAnswer(unittest.TestCase):
             from th_sanity.session import StopRun
             raise StopRun("the backend does not answer")
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
-                mock.patch.object(cli, "PHASES", [("CLI commands", stop)]), mock.patch.object(cli.preclean, "preclean"), \
+                mock.patch.object(cli, "PHASES", [("cli", "CLI commands", stop)]), mock.patch.object(cli.preclean, "preclean"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "wait_for_containers", return_value=Containers(usable=True)), \
                 mock.patch.object(DutManager, "find_running", return_value=[]), mock.patch.object(ThCli, "run", return_value=(0, "")):
             code = cli.main(["--manifest", manifest, "--out-dir", os.path.join(tmp, "o"), "--yes", "--color", "never", "--live", "never"])
