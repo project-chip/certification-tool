@@ -1,0 +1,28 @@
+ #
+ # Copyright (c) 2026 Project CHIP Authors
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+ # you may not use this file except in compliance with the License.
+ # You may obtain a copy of the License at
+ #
+ # http://www.apache.org/licenses/LICENSE-2.0
+ #
+ # Unless required by applicable law or agreed to in writing, software
+ # distributed under the License is distributed on an "AS IS" BASIS,
+ # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+
+# Mounts the exchange folder into the backend container at the same path as on the
+# host, so the backend can in turn mount it into the SDK container at that same path.
+# Tests use it to pass files in (in/) and out (out/) without any path translation.
+#
+# Do not use this file directly on hosts without the folder (e.g. macOS):
+# scripts/start.sh adds it automatically only when /var/th-exchange exists, which
+# scripts/setup-exchange-folder.sh creates during install and update.
+services:
+  backend:
+    volumes:
+      - /var/th-exchange:/var/th-exchange
+    environment:
+      - TH_EXCHANGE_DIR=/var/th-exchange
