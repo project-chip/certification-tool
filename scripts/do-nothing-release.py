@@ -259,6 +259,7 @@ def step_backend_pr(s: dict) -> None:
         git commit -am 'Release {th}: bump version and SDK pin'
         git push -u <your-fork> release/{th}
         gh pr create -R project-chip/certification-tool-backend --base {base} --title 'Release {th}: bump version and SDK pin'
+        cd ..
         """
     )
     note("Wait for review and merge before continuing.")
