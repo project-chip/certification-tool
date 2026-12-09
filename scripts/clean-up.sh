@@ -17,6 +17,9 @@
 ROOT_DIR=$(realpath $(dirname "$0")/..)
 SCRIPT_DIR="$ROOT_DIR/scripts"
 
+# Keep in sync with scripts/setup-exchange-folder.sh
+EXCHANGE_DIR="/var/th-exchange"
+
 # Add utility operations to this script
 source "$SCRIPT_DIR/utils.sh"
 
@@ -26,6 +29,14 @@ set -e
 clean_up_environment() {
     rm -rf $HOME/apps
     rm -rf $HOME/.cache/pypoetry
+
+    # Empty (not remove) the exchange folder; sudo because the SDK container creates
+    # files as root. The TH never deletes this content any other way.
+    if [ -d "$EXCHANGE_DIR" ]; then
+        print_script_step "Emptying the exchange folder $EXCHANGE_DIR"
+        sudo find "$EXCHANGE_DIR/in" "$EXCHANGE_DIR/out" -mindepth 1 -delete \
+            || echo "WARNING: could not empty $EXCHANGE_DIR, continuing."
+    fi
 
     print_script_step "Resetting Database"
     if [ -z "$(docker ps -q -f name=^certification-tool-backend-1$)" ]; then
@@ -47,7 +58,9 @@ print_start_of_script
 
 echo
 echo "This operation will erase all the data from the database, delete"
-echo "$HOME/apps and $HOME/.cache/pypoetry, and run 'docker system prune -af --volumes'."
+echo "$HOME/apps and $HOME/.cache/pypoetry, empty the content of $EXCHANGE_DIR/in"
+echo "and $EXCHANGE_DIR/out (provider logs, binaries and other files you keep there),"
+echo "and run 'docker system prune -af --volumes'."
 echo "The Docker prune affects the whole machine, not just the Test-Harness, and removes:"
 echo "  - all stopped containers"
 echo "  - all images not used by a running container"

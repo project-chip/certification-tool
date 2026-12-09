@@ -28,6 +28,10 @@ verify_return_code
 print_script_step "Setup Test Collections"
 cd "$ROOT_DIR" || exit 1
 
+# Folder shared by the host, backend and SDK container to pass files in/out of tests.
+# Not essential, so a failure here (e.g. no sudo) must not fail the install/update.
+"$SCRIPT_DIR/setup-exchange-folder.sh" || printf "WARNING: exchange folder not set up; run scripts/setup-exchange-folder.sh later.\n"
+
 try_to_execute_setup_script()
 {
     program_folder=$1

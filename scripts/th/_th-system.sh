@@ -62,6 +62,62 @@ get_disk_info() {
     df -h --total | awk 'END {print "Total: " $2 "\nUsed: " $3 "\nAvailable: " $4 "\nUsed%: " $5}'
 }
 
+# Prints the effective default ACL rights of user $2 on directory $1, or nothing when
+# there is no entry named for that user. Matching "default:user:<name>:" on purpose:
+# "default:user::" is the owner entry and says nothing about the TH user. getfacl adds
+# "#effective:<rights>" when the mask restricts the entry, and that is what counts.
+exchange_default_acl_rights() {
+    local entry
+    entry=$(getfacl -p "$1" 2>/dev/null | awk -v p="default:user:$2:" 'index($0,p)==1 {print; exit}')
+    [ -n "$entry" ] || return 0
+    if [[ "$entry" == *"#effective:"* ]]; then
+        echo "${entry##*#effective:}"
+    else
+        entry=${entry#default:user:$2:}
+        echo "${entry%%[[:space:]]*}"
+    fi
+}
+
+# Function to display the exchange folder (files in/out of tests) status
+get_exchange_info() {
+    # Keep in sync with scripts/setup-exchange-folder.sh
+    local dir="/var/th-exchange"
+    local th_user="${SUDO_USER:-$USER}"
+    echo "Exchange Folder:"
+    if [ ! -d "$dir" ]; then
+        echo "$dir not found. Run scripts/setup-exchange-folder.sh and restart the TH."
+        return
+    fi
+    echo "Path: $dir (owner: $(stat -c '%U' "$dir"), mode: $(stat -c '%a' "$dir"))"
+    if [ -w "$dir/in" ] && [ -w "$dir/out" ]; then
+        echo "in/ and out/: writable by $USER"
+    else
+        echo "in/ and/or out/ missing or not writable by $USER. Run scripts/setup-exchange-folder.sh."
+    fi
+    if command -v getfacl > /dev/null 2>&1; then
+        # Check in/ and out/ themselves: new sub-folders inherit from their parent only.
+        local subdir rights
+        for subdir in in out; do
+            rights=$(exchange_default_acl_rights "$dir/$subdir" "$th_user")
+            if [ "$rights" = "rwx" ]; then
+                echo "Default ACL $subdir/: $th_user has rwx (files created by the SDK container stay manageable)"
+            else
+                echo "Default ACL $subdir/: $th_user has ${rights:-no entry}, expected rwx (run scripts/setup-exchange-folder.sh)"
+            fi
+        done
+    else
+        echo "Default ACL: cannot check, getfacl not found (install 'acl')"
+    fi
+    echo "Size: $(du -sh "$dir" 2>/dev/null | cut -f1)"
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^certification-tool-backend-1$'; then
+        if docker exec certification-tool-backend-1 test -d "$dir" 2>/dev/null; then
+            echo "Mounted in backend container: yes"
+        else
+            echo "Mounted in backend container: no (restart the TH with scripts/start.sh)"
+        fi
+    fi
+}
+
 # Call the functions to display the information
 get_os_info
 echo
@@ -76,3 +132,6 @@ get_memory_info
 echo
 
 get_disk_info
+echo
+
+get_exchange_info
