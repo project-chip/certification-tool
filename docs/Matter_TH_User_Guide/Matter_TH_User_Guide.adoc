@@ -2466,9 +2466,14 @@ The following host directories are mapped into the cert-bins container:
 * `/root/python_testing` -> `/home/ubuntu/certification-tool/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing`
 * `/paa-root-certs` -> `/var/paa-root-certs`
 * `/credentials/development` -> `/var/credentials/development`
+
+When the TH itself starts the SDK container to run a test suite (not the manual `docker run` below), it also maps:
+
 * `/logs` -> `/var/tmp` (read-write, trace logs)
-* `/var/th-exchange` -> `/var/th-exchange` (read-write, same path everywhere, see <<th-exchange-folder>>)
+* `/var/th-exchange` -> `/var/th-exchange` (read-write, same path everywhere, and the `TH_EXCHANGE_DIR` environment variable is set; see <<th-exchange-folder>>)
 * `/launch_dir/apps` -> the `sdk_container_apps_dir` folder (read-only, only when configured, see <<sdk-container-apps-dir>>)
+
+NOTE: These three are _not_ part of the manual `docker run` command in the Common Steps. To use them there, add `-v /var/tmp:/logs` and/or `-v /var/th-exchange:/var/th-exchange -e TH_EXCHANGE_DIR=/var/th-exchange` to it.
 
 ===== Placeholders for Steps
 

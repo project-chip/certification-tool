@@ -34,22 +34,30 @@ print_start_of_script
 
 print_script_step "Setting up the exchange folder: $EXCHANGE_DIR"
 
-sudo mkdir -p "$EXCHANGE_DIR/in" "$EXCHANGE_DIR/out"
-if [ $? -ne 0 ]; then
-    printf "Unable to create $EXCHANGE_DIR\n"
+fail() {
+    printf "ERROR: $1\n"
+    printf "       The exchange folder $EXCHANGE_DIR is not fully set up. Fix the cause and run\n"
+    printf "       scripts/setup-exchange-folder.sh again.\n"
     exit 1
-fi
+}
+
+sudo mkdir -p "$EXCHANGE_DIR/in" "$EXCHANGE_DIR/out" || fail "unable to create $EXCHANGE_DIR"
 
 # Owner is the TH user (not root), so the folder is not left root-owned the way Docker
 # would create it. Also fixes folders created earlier by Docker. Not recursive on
 # purpose: existing content is not touched, the ACL below covers it.
-sudo chown "$TH_USER" "$EXCHANGE_DIR" "$EXCHANGE_DIR/in" "$EXCHANGE_DIR/out"
-sudo chmod 775 "$EXCHANGE_DIR" "$EXCHANGE_DIR/in" "$EXCHANGE_DIR/out"
+sudo chown "$TH_USER" "$EXCHANGE_DIR" "$EXCHANGE_DIR/in" "$EXCHANGE_DIR/out" \
+    || fail "unable to make $TH_USER the owner of $EXCHANGE_DIR"
+sudo chmod 775 "$EXCHANGE_DIR" "$EXCHANGE_DIR/in" "$EXCHANGE_DIR/out" \
+    || fail "unable to set the permissions of $EXCHANGE_DIR"
 
 if command -v setfacl > /dev/null 2>&1; then
     # Access ACL for what exists, default ACL for what the SDK container creates later.
-    sudo setfacl -R -m "u:$TH_USER:rwx" "$EXCHANGE_DIR"
-    sudo setfacl -R -d -m "u:$TH_USER:rwx" "$EXCHANGE_DIR"
+    # Each step is checked: a filesystem that rejects ACLs must not be reported as success.
+    sudo setfacl -R -m "u:$TH_USER:rwx" "$EXCHANGE_DIR" \
+        || fail "setfacl could not set the ACL (does the filesystem of $EXCHANGE_DIR support ACLs?)"
+    sudo setfacl -R -d -m "u:$TH_USER:rwx" "$EXCHANGE_DIR" \
+        || fail "setfacl could not set the default ACL (does the filesystem of $EXCHANGE_DIR support ACLs?)"
     printf "ACL set: $TH_USER can manage everything created in $EXCHANGE_DIR\n"
 else
     # Without ACLs, files created in the folder by the container (root) can be removed
