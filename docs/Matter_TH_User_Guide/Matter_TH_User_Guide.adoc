@@ -181,6 +181,7 @@ endif::[]
 | 82          | 06-Nov-2026  | [Apple]Romulo Quidute               | * Added the Collecting Files for ATL Submission section, mapping the web UI download buttons to CLI commands, and documented the per-execution report (`test-run-execution --id <ID> --json`) (issue #1203). +
                                                                      * Corrected the `--grouped` log archive description and noted that `test-run-execution export` is not the report to submit to an ATL.
 | 83          | 03-Dec-2026  | [CSA]Steven Green               	   | * Updated Test Harness links for v2.16+winter2026 release.
+| 84          | 03-Dec-2026  | [ST]Olivier Lorente                 | * Updated reference to NFC expansion board
 |===
 
 <<<
@@ -1448,7 +1449,7 @@ To enable the NFC Commissioning tests, the following hardware and software compo
 | https://www.st.com/en/evaluation-tools/stm32wba65i-dk1.html[STM32WBA65I-DK1]
 | STMicroelectronics's STM32WBA65I Discovery Kit (mother board)
 
-| X-NUCLEO-NFC11B2
+| X-NUCLEO-NFC11A1-S
 | STMicroelectronics's NFC expansion board. +
 Note: This board is not yet available on the market. Please contact tania.guidet@st.com to obtain it.
 
@@ -2751,7 +2752,7 @@ Edit `~/certification-tool/cli/config.json`:
 +
 The `hostname` field in `config.json` tells the CLI where to find the Test Harness (TH) backend — it is *not* the address of the DUT.
 +
-If `th-cli` is installed on a *separate machine from the TH* (e.g. a laptop connecting to a TH running on a lab Raspberry Pi or server), set `hostname` to the TH host's actual IP address, as shown in the above example (`192.168.1.100`). 
+If `th-cli` is installed on a *separate machine from the TH* (e.g. a laptop connecting to a TH running on a lab Raspberry Pi or server), set `hostname` to the TH host's actual IP address, as shown in the above example (`192.168.1.100`).
 +
 If TH and `th-cli` are running on the *same machine*, since everything is local, this step is not needed - the CLI defaults to `hostname: "localhost"` automatically.
 
@@ -3170,7 +3171,7 @@ NOTE: The `--log` flag on the base `test-run-execution` command is deprecated. U
 ----
 # Deprecated: use `th-cli test-run-execution log --id 123` instead
 th-cli test-run-execution --log --id 123
-----  
+----
 
 NOTE: The `--grouped` option downloads a `.zip` archive containing a list of the test cases for each state, the logs of the executed test suites, and one log file per state with the logs of all test cases that finished in that state. For large runs the server may take several minutes to generate the archive.
 
