@@ -182,6 +182,7 @@ endif::[]
                                                                      * Corrected the `--grouped` log archive description and noted that `test-run-execution export` is not the report to submit to an ATL.
 | 83          | 03-Dec-2026  | [CSA]Steven Green               	   | * Updated Test Harness links for v2.16+winter2026 release.
 | 84          | 03-Dec-2026  | [ST]Olivier Lorente                 | * Updated reference to NFC expansion board
+| 85          | 09-Dec-2026  | [CSA]Steven Green               	   | * Update Matter REPL instructions
 |===
 
 <<<
@@ -1051,9 +1052,9 @@ Perform the following procedure, regardless of the method used for setting up th
 <<<
 == *Bringing up the Matter Python REPL*
 
-The https://github.com/project-chip/connectedhomeip/blob/master/docs/guides/matter-repl.md[Matter Python REPL], also known as `chip-repl`, is a native IPython shell environment loaded with a Python-wrapped version of the C++ Matter stack to permit interacting as a controller to other Matter-compliant devices.
+The https://github.com/project-chip/connectedhomeip/blob/master/docs/development_controllers/matter-repl/matter-repl.md[Matter Python REPL], formerly known as `chip-repl`, is a native IPython shell environment loaded with a Python-wrapped version of the C++ Matter stack to permit interacting as a controller to other Matter-compliant devices.
 
-You can use the `chip-cert-bins` SDK image to run `chip-repl` on your Test Harness by follwing these instructions:
+You can use the `chip-cert-bins` SDK image to run `matter-repl` on your Test Harness by follwing these instructions:
 
 * Start container: +
 Remember to set `PATH_TO_PAA_ROOTS` and substitute `<SDK SHA RECOMMENDED>`
@@ -1061,14 +1062,9 @@ Remember to set `PATH_TO_PAA_ROOTS` and substitute `<SDK SHA RECOMMENDED>`
 |`docker run -v $PATH_TO_PAA_ROOTS:/paa_roots -v /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket -v /home/ubuntu/certification-tool/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing:/root/python_testing -v $(pwd):/launch_dir --privileged --network host -it connectedhomeip/chip-cert-bins:<SDK SHA RECOMMENDED>`
 |===
 
-* Activate python environment:
-|===
-|`source python_env/bin/activate`
-|===
-
 * Run matter-repl:
 |===
-|`python3 python_env/bin/matter-repl`
+|`python3 -c 'from matter.repl_main import main; main()' --trust-store /paa_roots`
 |===
 
 
