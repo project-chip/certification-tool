@@ -78,7 +78,7 @@ services:
           - node.labels.${STACK_NAME?Variable not set}.app-db-data == true
 
   backend:
-    image: 'ghcr.io/project-chip/csa-certification-tool-backend:7695698'
+    image: 'ghcr.io/project-chip/csa-certification-tool-backend:f14f0f1'
 
     ports:
       - "8888:8888"
