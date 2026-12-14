@@ -32,6 +32,11 @@ source "$ROOT_DIR/scripts/version-check/version-lib.sh"
 # Ensure .env exists
 ./scripts/install-default-env.sh
 
+# Folder to pass files in and out of the tests. The backend mounts it into the SDK
+# container (as /var/th-exchange). Created here, as the current user, so Docker doesn't
+# create it as root. Git-ignored, and the TH never deletes its content.
+mkdir -p "$ROOT_DIR/th-exchange" || print_warning "WARNING: could not create $ROOT_DIR/th-exchange, tests can't pass files in/out through it."
+
 # Make the current branch available to the backend container, so it can
 # keep re-checking the version policy for as long as the Test Harness stays
 # up (see scripts/version-check/backend-version-watchdog.sh), not just at
@@ -56,10 +61,6 @@ FRONTEND_COMPOSE_DEV="-f docker-compose.override-frontend-dev.yml"
 # Wi-Fi override file, applied only if the host has wpa_supplicant (see below)
 BACKEND_COMPOSE_WIFI="-f docker-compose.override-backend-wifi.yml"
 WPA_SUPPLICANT_HOST_PATH="/var/run/wpa_supplicant"
-
-# Exchange folder override file, applied only if the folder exists (see below)
-BACKEND_COMPOSE_EXCHANGE="-f docker-compose.override-backend-exchange.yml"
-EXCHANGE_HOST_PATH="/var/th-exchange"
 
 DATE_STR=$(date +"%F-%H-%M-%S")
 
@@ -104,16 +105,6 @@ done
 # uses to decide whether to mount it into the SDK container.
 if [ -d "$WPA_SUPPLICANT_HOST_PATH" ]; then
     BACKEND_COMPOSE="$BACKEND_COMPOSE $BACKEND_COMPOSE_WIFI"
-fi
-
-# Same reasoning for the exchange folder: it is created by
-# scripts/setup-exchange-folder.sh (install/update) with the right owner, so only
-# mount it when it exists instead of letting Docker create it as root.
-if [ -d "$EXCHANGE_HOST_PATH" ]; then
-    BACKEND_COMPOSE="$BACKEND_COMPOSE $BACKEND_COMPOSE_EXCHANGE"
-else
-    echo "NOTE: $EXCHANGE_HOST_PATH not found, so tests can't pass files in/out through it."
-    echo "      Run ./scripts/setup-exchange-folder.sh to create it."
 fi
 
 # Do not exit in case of error

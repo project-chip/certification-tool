@@ -20,6 +20,9 @@ yarn-error.log*
 output_logs/
 run_logs/
 
+# Folder to pass files in and out of the tests (created by scripts/start.sh)
+/th-exchange/
+
 # Editor directories and files
 .idea
 *.suo
