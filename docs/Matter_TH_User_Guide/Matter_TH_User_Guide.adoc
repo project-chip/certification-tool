@@ -2470,10 +2470,10 @@ The following host directories are mapped into the cert-bins container:
 When the TH itself starts the SDK container to run a test suite (not the manual `docker run` below), it also maps:
 
 * `/logs` -> `/var/tmp` (read-write, trace logs)
-* `/var/th-exchange` -> `/home/ubuntu/certification-tool/th-exchange` (read-write, and the `TH_EXCHANGE_DIR` environment variable is set; see <<th-exchange-folder>>)
+* `/var/th-exchange` -> `th-exchange` in the TH install directory (read-write, and the `TH_EXCHANGE_DIR` environment variable is set; see <<th-exchange-folder>>)
 * `/launch_dir/apps` -> the `sdk_container_apps_dir` folder (read-only, only when configured, see <<sdk-container-apps-dir>>)
 
-NOTE: These three are _not_ part of the manual `docker run` command in the Common Steps. To use them there, add `-v /var/tmp:/logs` and/or `-v /home/ubuntu/certification-tool/th-exchange:/var/th-exchange -e TH_EXCHANGE_DIR=/var/th-exchange` to it.
+NOTE: These three are _not_ part of the manual `docker run` command in the Common Steps. To use them there, add `-v /var/tmp:/logs` and/or `-v <install dir>/th-exchange:/var/th-exchange -e TH_EXCHANGE_DIR=/var/th-exchange` to it.
 
 ===== Placeholders for Steps
 
@@ -2764,7 +2764,7 @@ When enabled, the following container information will be logged:
 ===== Helper App Binaries in the SDK Container
 Some tests launch helper apps from inside the SDK container, for example the OTA Software Update tests TC-SU-2.2 and TC-SU-2.5, which run `chip-ota-provider-app` from the `provider_app_path` test parameter. The binary must exist _inside_ the SDK container.
 
-NOTE: *Recommended for new setups:* put the binary in the <<th-exchange-folder, exchange folder>> (`/home/ubuntu/certification-tool/th-exchange`, with no configuration) and pass `provider_app_path:/var/th-exchange/chip-ota-provider-app`. Make sure the file is executable. The setting below still works and is unchanged, and it is kept for existing configurations.
+NOTE: *Recommended for new setups:* put the binary in the <<th-exchange-folder, exchange folder>> (`th-exchange` in the TH install directory, with no configuration) and pass `provider_app_path:/var/th-exchange/chip-ota-provider-app`. Make sure the file is executable. The setting below still works and is unchanged, and it is kept for existing configurations.
 
 Set `th_config.sdk_container_apps_dir` to a folder on the TH host to mount it read-only at `/launch_dir/apps` in the SDK container:
 
@@ -2790,13 +2790,14 @@ To pass files into a test or collect files out of it (for example the provider l
 
 [cols="1,3"]
 |===
-|TH host |`/home/ubuntu/certification-tool/th-exchange`
+|TH host |`th-exchange` in the TH install directory (for example `/home/ubuntu/certification-tool/th-exchange`)
 |SDK container |`/var/th-exchange`
 |===
 
 * `scripts/start.sh` creates the folder if it does not exist, and Git ignores its content. The TH never deletes anything in it, not even at the end of a test. Remove files yourself when you no longer need them.
+* The TH finds the folder from the install location that `scripts/start.sh` passes to the backend, so it does not depend on the user name. Start the TH with `scripts/start.sh` (the boot service and the update do). If it is started another way, for example with a plain `docker compose up`, the folder is not mounted and the backend logs a warning.
 * The TH sets the `TH_EXCHANGE_DIR=/var/th-exchange` environment variable in the SDK container. Tests can use it to detect they run in the TH and use it as the default location for their files. When it is not set (CI, local runs), tests keep their usual defaults such as `/tmp`.
-* Example: `provider_log_path:/var/th-exchange/TC_SU_2_7_<date>.log` writes the provider log to `/home/ubuntu/certification-tool/th-exchange/TC_SU_2_7_<date>.log` on the TH host. The provider log is opened in append mode, so use a unique name per run, or a fixed name accumulates across runs.
+* Example: `provider_log_path:/var/th-exchange/TC_SU_2_7_<date>.log` writes the provider log to `th-exchange/TC_SU_2_7_<date>.log` in the TH install directory on the TH host. The provider log is opened in append mode, so use a unique name per run, or a fixed name accumulates across runs.
 * Files written by the SDK container are owned by `root`. Use `sudo rm` to delete them.
 * Helper app binaries (for example `chip-ota-provider-app`) can go in this folder too, so no other setting is needed: `provider_app_path:/var/th-exchange/chip-ota-provider-app`. Make sure the file is executable. The older `sdk_container_apps_dir` setting still works for existing configurations (see <<sdk-container-apps-dir>>).
 * The older `/var/tmp` (host) to `/logs` (SDK container) mapping is unchanged.
