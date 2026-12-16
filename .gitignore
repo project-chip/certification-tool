@@ -20,6 +20,9 @@ yarn-error.log*
 output_logs/
 run_logs/
 
+# Exchange folder (created by scripts/start.sh)
+/th-exchange/
+
 # Editor directories and files
 .idea
 *.suo

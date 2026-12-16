@@ -17,7 +17,7 @@
 
 :ubuntu-version: 24.04.x
 :ubuntu-description: Ubuntu Server {ubuntu-version} LTS (64-bit)
-:th-version: v2.16-beta3+winter2026
+:th-version: v2.17-beta1+spring2027
 = Matter Test-Harness User Manual: {th-version}
 ifdef::env-github[]
 :tip-caption: :bulb:
@@ -52,10 +52,11 @@ endif::[]
 | Matter 1.4.1     | v2.12+spring2025   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/4497[Causeway Link] | 91eab26      | To install, use the tag "v2.12+spring2025" in the instructions of <<fresh_install>>
 | Matter 1.4.2     | v2.13+summer2025   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/4651[Causeway Link] | 1b2b3fd      | To install, use the tag "v2.13+summer2025" in the instructions of <<fresh_install>>
 | Matter 1.5       | v2.14+fall2025     | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/4825[Causeway Link] | ca9d111      | To install, use the tag "v2.14+fall2025" in the instructions of <<fresh_install>>
-| Matter 1.5.1     | v2.14.1+winter2026       | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5210[Causeway Link] | e9ecfc2      | To install, use the branch "v2.14.1+winter2026" in the instructions of <<fresh_install>>
-| Matter 1.6     | v2.15+spring2026     | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/2269[Causeway Link] | b91b83f      | To install, use the branch "v2.15+spring2026" in the instructions of <<fresh_install>>
-| Matter 1.6.1   | v2.15.1+spring2026   | N/A                                                                                         | TBD | df8bd03      | To install, use the branch "{v2.15.1+spring2026}" in the instructions of <<fresh_install>>
-| Matter 1.7     | {th-version} | N/A                                                                                         | TBD | 6ff03a2      | To install, use the branch "{th-version}" in the instructions of <<fresh_install>>
+| Matter 1.5.1     | v2.14.1+winter2026       | N/A                                                                                   | https://groups.csa-iot.org/wg/members-all/document/folder/5210[Causeway Link] | e9ecfc2      | To install, use the branch "v2.14.1+winter2026" in the instructions of <<fresh_install>>
+| Matter 1.6     | v2.15+spring2026     | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5452[Causeway Link] | b91b83f      | To install, use the branch "v2.15+spring2026" in the instructions of <<fresh_install>>
+| Matter 1.6.1   | v2.15.1+spring2026   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5598[Causeway Link] | df8bd03      | To install, use the branch "v2.15.1+spring2026" in the instructions of <<fresh_install>>
+| Matter 1.7     | v2.16+winter2026     | N/A                                                                                         | TBD | 5de5010      | To install, use the branch "v2.16+winter2026" in the instructions of <<fresh_install>>
+| Matter 1.8     | {th-version} | N/A                                                                                                 | TBD | a7c8170      | To install, use the branch "{th-version}" in the instructions of <<fresh_install>>
 |===
 
 
@@ -183,6 +184,7 @@ endif::[]
 | 84          | 06-Nov-2026  | [Apple]Romulo Quidute               | * Added the Collecting Files for ATL Submission section, mapping the web UI download buttons to CLI commands, and documented the per-execution report (`test-run-execution --id <ID> --json`) (issue #1203). +
                                                                      * Corrected the `--grouped` log archive description and noted that `test-run-execution export` is not the report to submit to an ATL.
 | 85          | 10-Nov-2026  | [Apple]Romulo Quidute               | * Documented `th-cli project applicable-tests`, which lists the test cases that apply to a project based on its PICS configuration (issue #1206).
+| 86          | 16-Dec-2026  | [Apple]Antonio Melo Jr.             | * Added the Exchange Folder section: `th-exchange` in the TH install directory is mapped to `/var/th-exchange` in the SDK container, for passing files in and out of tests (issue#1227).
 |===
 
 <<<
@@ -2772,6 +2774,14 @@ With the binary at `/home/ubuntu/apps/chip-ota-provider-app`, pass `provider_app
 * The SDK container is recreated for each test suite run, so a changed setting applies on the next run.
 
 NOTE: Without this setting, copy the binary to `/var/tmp` on the TH host, which is mapped to `/logs` in the SDK container, and use `provider_app_path:/logs/chip-ota-provider-app`.
+
+[#th-exchange-folder]
+===== Exchange Folder for Files In and Out of Tests
+The `th-exchange` folder in the TH install directory is mapped to `/var/th-exchange` in the SDK container, and the `TH_EXCHANGE_DIR` environment variable is set to that path. Use it to pass files into or out of a test, for example the provider log.
+
+* `scripts/start.sh` creates the folder, and Git ignores its content. The TH never deletes anything in it.
+* Example: `provider_log_path:/var/th-exchange/TC_SU_2_7_<date>.log`. Use a unique name per run, because the provider log is opened in append mode.
+* Files written by the SDK container are owned by `root`, so deleting them needs `sudo`.
 
 [#user-prompt-timeout-configuration]
 ===== User Prompt Timeout Configuration
