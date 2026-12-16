@@ -32,10 +32,9 @@ source "$ROOT_DIR/scripts/version-check/version-lib.sh"
 # Ensure .env exists
 ./scripts/install-default-env.sh
 
-# Folder to pass files in and out of the tests. The backend mounts it into the SDK
-# container (as /var/th-exchange). Created here, as the current user, so Docker doesn't
-# create it as root. Git-ignored, and the TH never deletes its content.
-mkdir -p "$ROOT_DIR/th-exchange" || print_warning "WARNING: could not create $ROOT_DIR/th-exchange, tests can't pass files in/out through it."
+# Folder to pass files in and out of the tests, mapped into the SDK container.
+# Created here, as the current user, so Docker doesn't create it as root.
+mkdir -p "$ROOT_DIR/th-exchange"
 
 # Make the current branch available to the backend container, so it can
 # keep re-checking the version policy for as long as the Test Harness stays
