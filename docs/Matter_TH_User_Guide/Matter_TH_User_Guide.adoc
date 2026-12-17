@@ -55,7 +55,7 @@ endif::[]
 | Matter 1.5.1     | v2.14.1+winter2026       | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5210[Causeway Link] | e9ecfc2      | To install, use the branch "v2.14.1+winter2026" in the instructions of <<fresh_install>>
 | Matter 1.6     | v2.15+spring2026     | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/2269[Causeway Link] | b91b83f      | To install, use the branch "v2.15+spring2026" in the instructions of <<fresh_install>>
 | Matter 1.6.1   | v2.15.1+spring2026   | N/A                                                                                         | TBD | df8bd03      | To install, use the branch "{v2.15.1+spring2026}" in the instructions of <<fresh_install>>
-| Matter 1.7     | v2.16+winter2026 | N/A                                                                                         | TBD | 5de5010      | To install, use the branch "v2.16+winter2026" in the instructions of <<fresh_install>>
+| Matter 1.7     | v2.16+winter2026 | N/A                                                                                         | TBD | 267e739      | To install, use the branch "v2.16+winter2026" in the instructions of <<fresh_install>>
 |===
 
 
@@ -183,6 +183,7 @@ endif::[]
 | 83          | 03-Dec-2026  | [CSA]Steven Green               	   | * Updated Test Harness links for v2.16+winter2026 release.
 | 84          | 03-Dec-2026  | [ST]Olivier Lorente                 | * Updated reference to NFC expansion board
 | 85          | 09-Dec-2026  | [CSA]Steven Green               	   | * Update Matter REPL instructions
+| 85          | 17-Dec-2026  | [CSA]Steven Green               	   | * Update of SDK version for v2.16+winter2026 release.
 |===
 
 <<<
