@@ -29,18 +29,21 @@ print_script_step "Installing Test Harness Dependencies"
 $UBUNTU_SCRIPT_DIR/1-install-dependencies.sh
 verify_return_code
 
-print_script_step "Installing Additional Dependencies"
-$UBUNTU_SCRIPT_DIR/1.2-install-additional-dependencies.sh
-verify_return_code
-
 print_script_step "Configure Machine"
-$UBUNTU_SCRIPT_DIR/2-machine-cofiguration.sh
+$UBUNTU_SCRIPT_DIR/2-machine-configuration.sh
 verify_return_code
 
 print_script_step "Update Test Harness code"
-# Store the current branch for the update
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-$UBUNTU_SCRIPT_DIR/auto-update.sh "$CURRENT_BRANCH"
+# Store the current branch for the update.
+# GITHUB_REF_NAME (set by GitHub Actions) is used when present because
+# actions/checkout leaves the repo in a detached HEAD state, where
+# `git rev-parse --abbrev-ref HEAD` would just return the literal string "HEAD".
+CURRENT_BRANCH=${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}
+# The Test Harness is not started here: the user was just added to the `docker`
+# group, which only applies to new login sessions, so docker would fail with
+# "permission denied". The matter-th service (see 2-machine-configuration.sh)
+# starts it on boot, after the reboot requested at the end of this script.
+TH_SKIP_START=1 $UBUNTU_SCRIPT_DIR/auto-update.sh "$CURRENT_BRANCH"
 verify_return_code
 
 print_script_step "Revert needrestart config to default"
@@ -52,6 +55,17 @@ print_end_of_script
 print_installation_success
 
 print_script_step "You need to reboot to finish setup"
+# TH_AUTO_REBOOT lets unattended provisioning opt in to rebooting without a prompt.
+if [ -n "$TH_AUTO_REBOOT" ]; then
+    printf "TH_AUTO_REBOOT is set; rebooting now to finish setup.\n"
+    sudo reboot
+    exit 0
+fi
+# Without a terminal there's nobody to answer the prompt, so leave the reboot to the caller.
+if [ ! -t 0 ]; then
+    printf "No interactive terminal detected; skipping reboot. Reboot manually to finish setup.\n"
+    exit 0
+fi
 printf "Do you want to reboot now? (Press 1 to reboot now)\n"
 select yn in "Yes" "No"; do
     case $yn in
