@@ -14,7 +14,7 @@
  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  # See the License for the specific language governing permissions and
  # limitations under the License.
-ROOT_DIR=$(realpath $(dirname "$0")/../..)
+ROOT_DIR=$(realpath "$(dirname "$0")/../..")
 SCRIPT_DIR="$ROOT_DIR/scripts"
 UBUNTU_SCRIPT_DIR="$SCRIPT_DIR/ubuntu"
 
@@ -28,10 +28,6 @@ verify_return_code
 print_script_step "Stopping Containers"
 $SCRIPT_DIR/stop.sh
 
-print_script_step "Check and fix Docker compatibility"
-$SCRIPT_DIR/fix-docker-compatibility.sh
-verify_return_code
-
 BRANCH_NAME=$1
 
 print_script_step "Update Test Harness Setup"
@@ -41,5 +37,21 @@ verify_return_code
 print_script_step "Installing Additional Dependencies"
 $UBUNTU_SCRIPT_DIR/1.2-install-additional-dependencies.sh
 verify_return_code
+
+print_script_step "Configuring Wi-Fi devices"
+$UBUNTU_SCRIPT_DIR/2.1-configure-wifi-devices.sh
+verify_return_code
+
+print_script_step "Configuring host Avahi"
+$UBUNTU_SCRIPT_DIR/2.2-configure-avahi.sh
+verify_return_code
+
+# Callers that cannot start the Test Harness yet (e.g. a fresh install, before
+# the reboot that applies docker group membership) set TH_SKIP_START.
+if [ -z "$TH_SKIP_START" ]; then
+    print_script_step "Starting Test Harness"
+    "$SCRIPT_DIR/start.sh"
+    verify_return_code
+fi
 
 print_end_of_script

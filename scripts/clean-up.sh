@@ -24,35 +24,44 @@ source "$SCRIPT_DIR/utils.sh"
 set -e
 
 clean_up_environment() {
-	rm -rf $HOME/apps
-	rm -rf $HOME/.cache/pypoetry
+    rm -rf $HOME/apps
+    rm -rf $HOME/.cache/pypoetry
 
-	print_script_step "Resetting Database"
-	if [ ! $(docker ps -aq -f name=^certification-tool-backend-1$) ]; then
-		docker compose -f $ROOT_DIR/docker-compose.yml -f $ROOT_DIR/docker-compose.override-backend-dev.yml up db backend --detach --no-build
-	fi
-	docker exec certification-tool-backend-1 bash -c "./prestart.sh ; poetry install ; ./scripts/reset_db.py"
+    print_script_step "Resetting Database"
+    if [ -z "$(docker ps -q -f name=^certification-tool-backend-1$)" ]; then
+        # docker compose needs a .env file to read (see stop.sh)
+        "$ROOT_DIR/scripts/install-default-env.sh"
+        docker compose -f "$ROOT_DIR/docker-compose.yml" -f "$ROOT_DIR/docker-compose.override-backend-dev.yml" up db backend --detach --no-build --pull never
+    fi
+    docker exec certification-tool-backend-1 bash -c "./prestart.sh ; poetry install ; ./scripts/reset_db.py"
 
-	print_script_step "Stopping all docker containers"
-	$ROOT_DIR/scripts/stop.sh
+    print_script_step "Stopping all docker containers"
+    $ROOT_DIR/scripts/stop.sh
 
-	print_script_step "Cleaning All Images"
-	docker network prune -f
-	docker system prune -af --volumes
+    print_script_step "Cleaning All Images"
+    docker network prune -f
+    docker system prune -af --volumes
 }
 
 print_start_of_script
 
 echo
-echo "This operation will erase all the data from the database and prune the docker images and networks"
+echo "This operation will erase all the data from the database, delete"
+echo "$HOME/apps and $HOME/.cache/pypoetry, and run 'docker system prune -af --volumes'."
+echo "The Docker prune affects the whole machine, not just the Test-Harness, and removes:"
+echo "  - all stopped containers"
+echo "  - all images not used by a running container"
+echo "  - all unused networks"
+echo "  - all unused anonymous volumes"
+echo "  - all build cache"
 read -p "Are you sure you want to clean up the Test-Harness environment? [y/N] " -n 1 -r
 echo
 
 if [[ $REPLY =~ ^[Yy]$ ]]; then
-	clean_up_environment
+    clean_up_environment
 else
-	echo
-	echo "Cancelling..."
+    echo
+    echo "Cancelling..."
 fi
 
 print_end_of_script
