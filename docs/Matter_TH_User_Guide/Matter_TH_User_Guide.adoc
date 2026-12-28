@@ -3004,8 +3004,33 @@ Project config example (test_parameters, with the defaults as values):
 * `test_parameters` has one value per name for the whole run. If the selected tests declare different defaults for the same parameter, the first one is used and a `Conflicting defaults` line names the tests and values.
 * Selected test cases that accept no parameters, and test IDs that match nothing, are reported together before the summary line. The command fails when no ID matches.
 * `--json` cannot be combined with `--parameters`, `--show-example` or `--tests-list`. With a backend that does not send the parameters, the command fails with a message instead of reporting that the tests take none.
-* For Python tests the list is best effort, as the SDK does not declare the parameters of a test. Runner options that are not read as test parameters, such as `--endpoint`, are not listed per test, see `th-cli runner-options` for the options of the test runner. The test script and its header comments remain the reference.
+* For Python tests the list is best effort, as the SDK does not declare the parameters of a test. Runner options that are not read as test parameters, such as `--endpoint`, are not listed per test, see <<cli-runner-options, List the Test Runner Options>> for the options of the test runner. The test script and its header comments remain the reference.
 * Results that fit on the screen are printed directly, longer ones go through the pager. Set `TH_CLI_NO_COLOR=1` to disable colors.
+
+[#cli-runner-options]
+==== List the Test Runner Options
+
+The Python (SDK) tests run through the SDK test runner, which has options of its own, such as `--timeout` and the typed arguments `--int-arg`, `--bool-arg` and `--string-arg`. They are the same for every test. In `test_parameters` of a project or an execution configuration, an option is a key without the leading dashes (e.g. `"timeout"`, `"int-arg"`).
+
+[source,bash]
+----
+th-cli runner-options
+----
+
+The command prints one option per line, with the `--` prefix, as the option is passed after `--` in `run-tests`:
+
+[source,text]
+----
+--int-arg
+--timeout
+...
+----
+
+* *Where the list comes from*: the backend reads it from the runner inside the SDK container when it starts and on `th-cli rescan-tests`, and caches it.
+* *Validation*: when a test run is created, the `test_parameters` of Python tests are checked against this list, so a mistyped option is caught before the run starts. Parameters declared in the `config` section of YAML tests are accepted too, but are not part of the list.
+* *If the cache is not available*: a warning is printed, no options are listed, and the backend does not validate the `test_parameters` of Python tests. Run `th-cli rescan-tests` to refresh the cache.
+* *API*: `GET /api/v1/test_collections/runner_options` returns `available` and `options` (sorted, without the leading dashes). When the cache is not available, `available` is `false` and `options` is empty, with a `200` response.
+* *Per-test parameters*: the parameters of an individual test are not part of this list, see <<cli-available-tests-parameters, Show the Parameters of a Test Case>>.
 
 [#cli-rescan-tests]
 ==== Rescan Test Collections
