@@ -17,7 +17,7 @@
 
 :ubuntu-version: 24.04.x
 :ubuntu-description: Ubuntu Server {ubuntu-version} LTS (64-bit)
-:th-version: v2.15.1+summer2026
+:th-version: v2.16+winter2026
 = Matter Test-Harness User Manual: {th-version}
 ifdef::env-github[]
 :tip-caption: :bulb:
@@ -52,9 +52,10 @@ endif::[]
 | Matter 1.4.1     | v2.12+spring2025   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/4497[Causeway Link] | 91eab26      | To install, use the tag "v2.12+spring2025" in the instructions of <<fresh_install>>
 | Matter 1.4.2     | v2.13+summer2025   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/4651[Causeway Link] | 1b2b3fd      | To install, use the tag "v2.13+summer2025" in the instructions of <<fresh_install>>
 | Matter 1.5       | v2.14+fall2025     | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/4825[Causeway Link] | ca9d111      | To install, use the tag "v2.14+fall2025" in the instructions of <<fresh_install>>
-| Matter 1.5.1     | v2.14.1+winter2026       | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5210[Causeway Link] | e9ecfc2      | To install, use the branch "v2.14.1+winter2026" in the instructions of <<fresh_install>>
-| Matter 1.6     | v2.15+spring2026       | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/2269[Causeway Link] | ad9cf71      | To install, use the branch "v2.15+spring2026" in the instructions of <<fresh_install>>
-| Matter 1.6.1   | {th-version}       | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/2269[Causeway Link] | e91ea83      | To install, use the branch "{th-version}" in the instructions of <<fresh_install>>
+| Matter 1.5.1     | v2.14.1+winter2026 | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5210[Causeway Link] | e9ecfc2      | To install, use the branch "v2.14.1+winter2026" in the instructions of <<fresh_install>>
+| Matter 1.6       | v2.15+spring2026   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5452[Causeway Link] | b91b83f      | To install, use the branch "v2.15+spring2026" in the instructions of <<fresh_install>>
+| Matter 1.6.1     | v2.15.1+summer2026 | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5598[Causeway Link] | e91ea83      | To install, use the branch "v2.15.1+summer2026" in the instructions of <<fresh_install>>
+| Matter 1.7       | v2.16+winter2026   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5756[Causeway Link] | 267e739      | To install, use the branch "v2.16+winter2026" in the instructions of <<fresh_install>>
 |===
 
 
@@ -151,11 +152,39 @@ endif::[]
 | 59          | 29-Apr-2026  | [GRL]Sumith D                       | * Updated Section 4.5.1 to include CLI usage guidance for side-loaded test cases, including the -custom                                                                            suffix.
 | 60          | 08-May-2026  | [Apple]Romulo Quidute               | * Updated Raspberry Pi prerequisites to specify minimum 8 GB RAM requirement.
 | 61          | 15-May-2026  | [Apple]Romulo Quidute               | * Added grouped log download documentation using CLI.
-| 62          | 02-Jun-2026  | [GRL]Kishok G                       | * Updated the all members causeway location url in reference section. +
+| 62          | 20-May-2026  | [Apple]Romulo Quidute               | * Updated NFC Device Mode section to clarify that discriminator and setup_code are optional for nfc-thread, nfc-wifi and nfc-ethernet pairing modes — onboarding data is read from the NFC tag at runtime. +
+                                                                     * Added note on qr-code behavior: ignored for commissioning tests under NFC modes, preserved for non-commissioning tests.
+| 63          | 20-May-2026  | [Apple]Romulo Quidute               | * Renamed Python Testing Suite categories for clarity: "Python Testing Suite" is now "Python Testing Suite - Auto commissioning" and "Python Testing Suite - No commissioning" is now "Python Testing Suite - No auto commissioning".
+| 64          | 02-Jun-2026  | [GRL]Kishok G                       | * Updated the all members causeway location url in reference section. +
                                                                      * Modified the specific release url to Matter Specifications and Test Plans(home path)
-| 63          | 16-Jul-2026  | [GRL]Pradeep G                      | * Added clarification on hostname usage in Quick-Start Guide of CLI section.
-| 64          | 21-Jul-2026  | [Apple]Romulo Quidute               | * Added instructions for running a side loaded Python script directly inside the container when it depends on shared SDK modules.
-| 65          | 01-Sep-2026  | [GRL]Pradeep G                      | * Updated the all members causeway location url for Matter 1.6.1 (v2.15.1+summer2026) in the Test-Harness Links section.
+| 65          | 15-Jun-2026  | [Apple]Romulo Quidute               | * Added TC Parameters Mapping File (`--tc-params-file` / `-m`) documentation in the CLI section.
+| 66          | 07-Jul-2026  | [Apple]Romulo Quidute               | * Added Download project logs documentation in the CLI section.
+| 67          | 16-Jul-2026  | [GRL]Pradeep G                      | * Added clarification on hostname usage in Quick-Start Guide of CLI section.
+| 68          | 21-Jul-2026  | [Apple]Romulo Quidute               | * Added instructions for running a side loaded Python script directly inside the container when it depends on shared SDK modules.
+| 69          | 20-Aug-2026  | [Apple]Romulo Quidute               | * Added `th-cli rescan-tests` command documentation, allowing side-loaded test scripts to be picked up without restarting the backend.
+| 70          | 21-Aug-2026  | [Apple]Antonio Melo Jr.             | * Added the `th_config` project configuration object and the User Prompt Timeout Configuration section. +
+                                                                     * Updated Python Test Logging Configuration section to document the `th_config.enable_realtime_python_test_logs` per-project override. +
+                                                                     * Documented the `--prompt-timeout` CLI flag for `run-tests`.
+| 71          | 03-Sep-2026  | [Apple]Romulo Quidute               | * Updated Section 7.1 to use the current standalone nRF Util executable instead of the deprecated pip-based nrfutil package, and to clarify RCP dongle flashing can be done from a separate Mac/PC.
+| 72          | 04-Sep-2026  | [Apple]Antonio Melo Jr.             | * Updated Container Logging Configuration section to document the `th_config.enable_container_logs` per-project override (issue #1091).
+| 73          | 10-Sep-2026  | [Google]Andrey Khodyrev             | * Added 'For CNET Tests' section with wpa_supplicant volume mapping instructions for the SDK docker container.
+| 74          | 10-Sep-2026  | [Apple]Romulo Quidute               | * Added Repeat, Export, and Import a Test Run Execution sections to the CLI documentation.
+| 75          | 21-Sep-2026  | [Apple]Romulo Quidute               | * Added PICS Export, Rename, Delete, and Archive/Unarchive Test Run Execution sections to the CLI documentation.
+| 76          | 23-Sep-2026  | [Apple]Romulo Quidute               | * Updated OTBR docker image references in the Thread dataset generation section to match the new default (`openthread/otbr` digest-pinned image), replacing the obsolete `nrfconnect/otbr:9185bda`.
+| 77          | 28-Sep-2026  | [Apple]Romulo Quidute               | * Documented `project export`/`project import`, and added missing flag examples for `run-tests --no-streaming`, `test-run-execution` list filters (`--project-id`, `--skip`, `--limit`, `--json`), `available-tests --group-by-cluster`, `test-runner-status --json`, and the `--version` Backend/SDK breakdown.
+| 78          | 29-Sep-2026  | [Apple]Karsten Sperling             | * Added trouble shooting guidance for Wi-Fi Fixture interfaces.
+| 79          | 05-Oct-2026  | [Apple]Romulo Quidute               | * Added `th_config.sdk_container_apps_dir` documentation for mounting helper app binaries into the SDK container.
+| 80          | 19-Oct-2026  | [Apple]Antonio Melo Jr.             | * Clarified that the Test-Harness CLI is installed and updated by `auto-install.sh` and `auto-update.sh` (and not by `start.sh`), in the installation, update and CLI Quick-Start sections (issue #1154). +
+                                                                     * Added the Project Configuration Reference section (field reference, mandatory fields, validation rules, and editing the project configuration from the UI and with `th-cli project edit`). Added `wifipaf-wifi` to the pairing modes list and fixed the `chip_use_paa_certs` field name (issue #1156).
+| 81          | 20-Oct-2026  | [Apple]Romulo Quidute               | * Updated the Python Test Logging Configuration section: real-time logging is the default (issue #1171). +
+                                                                     * Removed the `ENABLE_REALTIME_PYTHON_TEST_LOGS` and `ENABLE_CONTAINER_LOGS` environment variable fallbacks from the Python Test Logging Configuration and Container Logging Configuration sections; both are now configured only with `th_config` in the project configuration (issue #1178).
+| 82          | 06-Nov-2026  | [Apple]Romulo Quidute               | * Added the Collecting Files for ATL Submission section, mapping the web UI download buttons to CLI commands, and documented the per-execution report (`test-run-execution --id <ID> --json`) (issue #1203). +
+                                                                     * Corrected the `--grouped` log archive description and noted that `test-run-execution export` is not the report to submit to an ATL.
+| 83          | 03-Dec-2026  | [CSA]Steven Green               	   | * Updated Test Harness links for v2.16+winter2026 release.
+| 84          | 03-Dec-2026  | [ST]Olivier Lorente                 | * Updated reference to NFC expansion board
+| 85          | 09-Dec-2026  | [CSA]Steven Green               	   | * Update Matter REPL instructions
+| 85          | 17-Dec-2026  | [CSA]Steven Green               	   | * Update of SDK version for v2.16+winter2026 release.
+| 86          | 01-Sep-2026  | [GRL]Pradeep G                      | * Updated the all members causeway location url for Matter 1.6.1 (v2.15.1+summer2026) in the Test-Harness Links section.
 |===
 
 <<<
@@ -275,15 +304,26 @@ If the DUT supports thread transport, an RCP dongle provisioned with a recommend
 NOTE: **Starting with version v2.10 we have moved from distributing TH as an SD-Card image to publishing the TH Docker containers at Github Container Registry and pulling them at install time. By doing that the release process has been made much faster and less error-prone, while at the same time installation time has gone shorter.**
 
 . Place the blank SD card into the user’s system USB slot.
-. Open the https://www.raspberrypi.com/software/[Raspberry Pi Imager] or https://www.balena.io/etcher/[Balena Etcher] tool on the Mac/PC and select the '{ubuntu-description}'.
-* Edit the SO custom settings to:
-** username: ubuntu
+. Flash the '{ubuntu-description}' image using one of the following tools on the Mac/PC:
+* *Raspberry Pi Imager:* open https://www.raspberrypi.com/software/[Raspberry Pi Imager] and select '{ubuntu-description}' as the operating system (under _Other general-purpose OS_ > _Ubuntu_).
+* *Balena Etcher:* download the Raspberry Pi image of '{ubuntu-description}' from https://ubuntu.com/download/raspberry-pi[ubuntu.com/download/raspberry-pi], then open https://www.balena.io/etcher/[Balena Etcher], choose *Flash from file* and select the downloaded image. Skip the OS customization settings below (see the note).
+. If using Raspberry Pi Imager, edit the OS customization settings to:
+* username: ubuntu
 +
 WARNING: **The username must be 'ubuntu'. Changing the name may cause problems running TH.**
 
-** password: raspberrypi
-** hostname: ubuntu
+* password: raspberrypi
+* hostname: ubuntu
 * Make sure you have enabled the SSH service.
++
+NOTE: The username/password/hostname/SSH customization above is done through Raspberry
+Pi Imager's OS customization settings, and enabling SSH with password authentication
+there is enough. Balena Etcher only writes the raw image and has no customization step.
+An image flashed with Etcher uses the defaults from the `user-data` cloud-init file on
+the boot partition: username `ubuntu`, password `ubuntu` (you must change it at first
+login), and `ssh_pwauth: false`, so SSH password login is disabled. You can still log
+in on the Pi's own display and keyboard. To allow SSH with a password, set
+`ssh_pwauth: true` in `user-data` on the boot partition before the first boot.
 . After the SD card has been flashed, remove the SD card and place it in the Raspberry Pi’s memory card slot.
 . Power on the Raspberry Pi and ensure that the local area network, display monitor and keyboard are connected.
 . Enter the username and password.
@@ -295,6 +335,8 @@ WARNING: **The username must be 'ubuntu'. Changing the name may cause problems r
 * Install/configure the TH dependencies:
 ** `$./scripts/pi-setup/auto-install.sh`
 ** At the end of the script, select option 1 to restart the RaspberryPi.
++
+NOTE: The auto-install script also installs the Test-Harness CLI (`th-cli`), so no separate CLI installation is required. See <<matter-test-harness-cli, Section 11, Matter Test-Harness Command Line Interface (CLI)>> for how to use it.
 . Wait about 10 minutes.
 . Using the _ifconfig_ command, obtain the IP address of the Raspberry Pi. The same IP address will be used to launch the TH user interface on the user's system using the browser.
 . Proceed with test configuration and execution (refer to <<test-configuration, Section 8, Test Configuration>> and <<test-case-execution, Section 9, Test Case Execution>> respectively).
@@ -355,6 +397,8 @@ Seems like bridged network is not available, so you will not be able to test wit
 |===
 |`./scripts/ubuntu/auto-install.sh`
 |===
+
+NOTE: This script also installs the Test-Harness CLI (`th-cli`). See <<matter-test-harness-cli, Section 11, Matter Test-Harness Command Line Interface (CLI)>>.
 
 * Reboot VM
 
@@ -419,6 +463,8 @@ To update an existing TH environment, follow the instructions below on the termi
 
 Wait for 10 mins and open the TH application using the browser
 |===
+
+NOTE: The auto-update script also reinstalls the Test-Harness CLI (`th-cli`), so the CLI does not need to be updated separately. The `./scripts/start.sh` script only starts the Test-Harness containers; it does not install or update the CLI.
 
 === Updating Existing Yaml Test Script
 
@@ -501,22 +547,64 @@ You can copy the original SDK Yaml/Python test to Custom Yaml/Python folder and 
 For the Side Load feature, the user may benefit from the *custom* Test Cases feature mentioned above.
 To Side Load any desired script, follow the steps below:
 
-1. Stop the Test-Harness by executing the script `stop.sh` located at `certification-tool/scripts/` folder
-2. Download the latest Test Case script from the SDK's master branch (https://github.com/project-chip/connectedhomeip[connectedhomeip] repository)
-3. Place the desired script on the appropriate *custom* folder (depending if the script is Yaml or Python)
-4. Start the Test-Harness by executing the script `start.sh` located at `certification-tool/scripts/` folder
-5. Change the Project's configuration as required to run the Side Loaded script (e.g. updating `test_parameters`)
-6. The Side Loaded script will be available on the Test Cases list in the Custom tab (refer to the image above)
-7. When executing side-loaded test cases using the CLI, it is mandatory to append the -custom suffix to the Test  Case ID. This suffix ensures that the Test-Harness correctly identifies and executes the script from the custom directory. Test cases invoked without this suffix will not be recognized as side-loaded and may fail to execute as expected.
+1. Download the latest Test Case script from the SDK's master branch (https://github.com/project-chip/connectedhomeip[connectedhomeip] repository)
+2. Place the desired script on the appropriate *custom* folder (depending if the script is Yaml or Python)
+3. Rescan the Test-Harness so it picks up the new/updated script, using either the CLI or the API (see <<side-load-rescan, Rescanning Side-Loaded Test Cases>> below) — a full backend restart is *not* required
+4. Change the Project's configuration as required to run the Side Loaded script (e.g. updating `test_parameters`)
+5. The Side Loaded script will be available on the Test Cases list in the Custom tab (refer to the image above)
+6. When executing side-loaded test cases using the CLI, it is mandatory to append the -custom suffix to the Test  Case ID. This suffix ensures that the Test-Harness correctly identifies and executes the script from the custom directory. Test cases invoked without this suffix will not be recognized as side-loaded and may fail to execute as expected.
 
 +
 [source,xml]
 ----
  Example Command:
 
-  th-cli run-tests --tests-list TC-JFADMIN-1_1-custom --project-id <id> --config my_config.json --title <Name of the test run execution>  --pics-config-folder ./pics_files/
+  th-cli run-tests --tests-list TC-JFADMIN-1.1-custom --project-id <id> --config my_config.json --title <Name of the test run execution>  --pics-config-folder ./pics_files/
 ----
 This requirement applies to all test cases placed in the *custom* YAML or Python directories.
+
+[#side-load-rescan]
+==== Rescanning Side-Loaded Test Cases
+
+After adding a new custom test script or editing an existing one, the Test-Harness needs to
+re-run test discovery so the change is picked up. This can be done in-process, without
+restarting the backend container:
+
+[source,bash]
+----
+th-cli rescan-tests
+----
+
+This calls the `POST /api/v1/test_collections/rescan` backend endpoint, which re-generates the
+Python test JSON files and re-discovers all test collections, then returns the refreshed list of
+test collections. The new or updated script is immediately available on the Test Cases list —
+no `stop.sh`/`start.sh` cycle is needed, and the backend remains available to other users
+throughout.
+
+[NOTE]
+.*Test Engine must be idle:*
+====
+The rescan cannot run while a test is executing. If a test run is in progress, the command
+returns an error (`Test Engine is busy.`) instead of rescanning; wait for the test run to
+finish, or abort it with `th-cli abort-testing`, and try again.
+====
+
+[NOTE]
+.*Invalid or malformed scripts:*
+====
+If the newly added/edited script cannot be parsed, `rescan-tests` reports the failure and the
+previously loaded test collections remain available — the backend does not need to be
+restarted to recover.
+====
+
+[NOTE]
+.*Full backend restart still works:*
+====
+The previous approach of restarting the backend container (e.g. `./scripts/stop.sh` followed
+by `./scripts/start.sh`) also picks up side-loaded script changes, but is more disruptive since
+it drops any in-progress state and takes the service down for everyone using it. Prefer
+`th-cli rescan-tests` unless a full restart is otherwise needed.
+====
 
 ==== Running a Side Loaded Python Script Directly Inside the Container
 
@@ -673,6 +761,63 @@ Start the Test-Harness again: +
 
 This will force the SDK dependencies to be reinstalled during the next startup.
 
+==== No Link-Local IPv6 Address Assigned to the Wi-Fi Fixture Interface
+
+The network the Wi-Fi Fixture brings up has no DHCP server, so a DUT that joins it is reachable only at an IPv6 link-local address. This requires the host to have a link-local address of its own on the fixture's interface, which the kernel assigns as the interface comes up unless NetworkManager has taken the interface over.
+
+===== Symptoms
+A test using the Wi-Fi Fixture fails as it brings up its access point, with a message naming the interface the fixture was given:
+
+|===
+|`No link-local IPv6 address assigned to wlx6ccdd6c589f0 after 5 seconds`
+|===
+
+===== Diagnosis
+Check whether NetworkManager is running and holding that interface:
+
+|===
+|*$* `systemctl is-active NetworkManager`
+
+*$* `nmcli device status`
+|===
+
+An interface NetworkManager has claimed but not activated is listed as `disconnected` rather than `unmanaged`, and has IPv6 switched off for as long as it is in that state.
+
+===== Solution
+The Test-Harness installation scripts write a udev rule that leaves USB Wi-Fi adapters to the Test-Harness, so an installation set up by `auto-install.sh` or brought up to date by `auto-update.sh` is already configured correctly. An older installation can be configured by running that step on its own:
+
+|===
+|*$* `./scripts/ubuntu/2.1-configure-wifi-devices.sh`
+|===
+
+The rule applies to an adapter as it appears, so re-plug an adapter that is already connected, or reboot the host.
+
+Note that NetworkManager is not required on a Test-Harness host and is not installed by the installation scripts, which configure `wpa_supplicant` directly for the host's own Wi-Fi interface.
+
+==== Host Avahi Not Using the Wi-Fi Fixture Interface
+
+Tests reach the DUT through the host's Avahi daemon, which only uses the network interfaces its configuration allows. When the `allow-interfaces` setting in `/etc/avahi/avahi-daemon.conf` is set, any interface it does not list, such as a USB Wi-Fi adapter named after its MAC address, is left out.
+
+===== Symptoms
+A test using the Wi-Fi Fixture brings up its access point, but the DUT on that network is never discovered, so the test times out waiting for it. The host's Avahi log has no `Joining mDNS multicast group on interface` line for the interface the fixture was given, for example `wlx6ccdd6c589f0`:
+
+|===
+|*$* `journalctl -u avahi-daemon -b \| grep wlx6ccdd6c589f0`
+|===
+
+===== Solution
+Some earlier installations set `allow-interfaces` to `eth0,wlan0,wpan0`. Running `auto-update.sh` removes that setting, as does running this step on its own:
+
+|===
+|*$* `./scripts/ubuntu/2.2-configure-avahi.sh`
+|===
+
+A list set by hand is left as it is: add the adapter's interface to it (or comment the setting out), remove the interface from `deny-interfaces` if it is listed there, and restart Avahi:
+
+|===
+|*$* `sudo systemctl restart avahi-daemon`
+|===
+
 <<<
 == *Bringing Up of Matter Node (DUT) for Certification Testing*
 
@@ -704,7 +849,7 @@ To build the example apps from the latest SDK source, follow the instructions be
 
 |===
 |*$* `git clone pass:[git@github.com:project-chip/connectedhomeip.git] --recursive` +
-*$* `cd connectedhome` +
+*$* `cd connectedhomeip` +
 *$* `source scripts/bootstrap.sh` +
 *$* `source scripts/activate.sh`
 |===
@@ -909,9 +1054,9 @@ Perform the following procedure, regardless of the method used for setting up th
 <<<
 == *Bringing up the Matter Python REPL*
 
-The https://github.com/project-chip/connectedhomeip/blob/master/docs/guides/matter-repl.md[Matter Python REPL], also known as `chip-repl`, is a native IPython shell environment loaded with a Python-wrapped version of the C++ Matter stack to permit interacting as a controller to other Matter-compliant devices.
+The https://github.com/project-chip/connectedhomeip/blob/master/docs/development_controllers/matter-repl/matter-repl.md[Matter Python REPL], formerly known as `chip-repl`, is a native IPython shell environment loaded with a Python-wrapped version of the C++ Matter stack to permit interacting as a controller to other Matter-compliant devices.
 
-You can use the `chip-cert-bins` SDK image to run `chip-repl` on your Test Harness by follwing these instructions:
+You can use the `chip-cert-bins` SDK image to run `matter-repl` on your Test Harness by follwing these instructions:
 
 * Start container: +
 Remember to set `PATH_TO_PAA_ROOTS` and substitute `<SDK SHA RECOMMENDED>`
@@ -919,14 +1064,9 @@ Remember to set `PATH_TO_PAA_ROOTS` and substitute `<SDK SHA RECOMMENDED>`
 |`docker run -v $PATH_TO_PAA_ROOTS:/paa_roots -v /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket -v /home/ubuntu/certification-tool/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing:/root/python_testing -v $(pwd):/launch_dir --privileged --network host -it connectedhomeip/chip-cert-bins:<SDK SHA RECOMMENDED>`
 |===
 
-* Activate python environment:
-|===
-|`source python_env/bin/activate`
-|===
-
 * Run matter-repl:
 |===
-|`python3 python_env/bin/matter-repl`
+|`python3 -c 'from matter.repl_main import main; main()' --trust-store /paa_roots`
 |===
 
 
@@ -935,18 +1075,23 @@ Remember to set `PATH_TO_PAA_ROOTS` and substitute `<SDK SHA RECOMMENDED>`
 
 If the DUT supports Thread Transport, DUT vendors need to use the OTBR that is shipped with the TH for certification testing. Here are the instructions to set up OTBR that comes with the TH. Users need to get the RCP programmed with the recommended version and connect it to the Raspberry Pi running the TH. The OTBR will be started when the TH runs the thread transport related TC’s.
 
-Currently the OTBR in the TH works with either the Nordic RCP dongle or SiLabs RCP dongle. Refer to <<instructions-to-flash-the-firmware-nrf52840-rcpdongle, Section 7.1>> to flash the NRF52840 firmware or <<instructions-to-flash-silabs-rcp, Section 7.2>> to flash the SiLabs firmware and get the RCP’s ready. Once the RCP’s are programmed, the user needs to insert the RCP dongle on to the Raspberry Pi running the TH and reboot the Raspberry Pi.
+Currently the OTBR in the TH works with either the Nordic RCP dongle or SiLabs RCP dongle. Refer to <<instructions-to-flash-the-firmware-nrf52840-rcpdongle, Section 7.1>> to flash the NRF52840 firmware or <<instructions-to-flash-silabs-rcp, Section 7.3>> to flash the SiLabs firmware and get the RCP’s ready. Once the RCP’s are programmed, the user needs to insert the RCP dongle on to the Raspberry Pi running the TH and reboot the Raspberry Pi.
 
 === Instructions to Flash the Firmware NRF52840 RCPDongle
+
+NOTE: The RCP dongle does not need to be flashed on the Raspberry Pi running the TH. It can be flashed from any Mac or PC with a free USB port; once flashing completes, move the dongle over to the Raspberry Pi.
+
 . Download RCP firmware package from the following link on the user’s system — https://groups.csa-iot.org/wg/members-all/document/39226[Thread RCP Firmware Package]
-. nRF Util is a unified command line utility for Nordic products. For more details, refer to the following link— https://www.nordicsemi.com/Products/Development-tools/nrf-util[https://www.nordicsemi.com/Products/Development-tools/nrf-util]
-. Install the nRF Util dependencies on the user’s system using the following commands:
+. nRF Util is Nordic’s unified command line utility for its products. It is distributed as a standalone, self-updating executable and is no longer installed via `pip`. For more details and the download for your OS, refer to the following link— https://www.nordicsemi.com/Products/Development-tools/nrf-util[https://www.nordicsemi.com/Products/Development-tools/nrf-util]
+. Download and install nRF Util on the user’s system. On Linux, this can be done using the following commands (on macOS or Windows, download the executable for your OS from the link above instead of the `curl` command below):
 
 +
 [source,shell]
 ----
-python3 -m pip install -U nrfutil
-nrfutil install nrf5sdk-tools
+curl --location https://files.nordicsemi.com/artifactory/swtools/external/nrfutil/executables/x86_64-unknown-linux-gnu/nrfutil -o nrfutil
+chmod +x nrfutil
+./nrfutil self-upgrade
+./nrfutil install device
 ----
 
 . Connect the nRF52840 Dongle to the USB port of the user’s system.
@@ -954,13 +1099,20 @@ nrfutil install nrf5sdk-tools
 +
 image:images/img_10.png[]
 
-. To install the RCP firmware package on to the dongle, run the following command from the path where the firmware package was downloaded:
+. Run the following command to confirm the dongle is detected and to get its serial number:
 
 +
 |===
-|`nrfutil dfu usb-serial -pkg <FILE NAME> -p /dev/ttyACM0` +
+|`nrfutil device list`
+|===
+
+. To install the RCP firmware package on to the dongle, run the following command from the path where the firmware package was downloaded, using the serial number obtained in the previous step:
+
++
+|===
+|`nrfutil device program --firmware <FILE NAME> --serial-number <SERIAL NUMBER>` +
 Example: +
-`nrfutil dfu usb-serial -pkg nrf52840dongle_rcp_c084c62.zip -p /dev/ttyACM0`
+`nrfutil device program --firmware nrf52840dongle_rcp_c084c62.zip --serial-number 001050231451`
 |===
 
 . Once the flash is successful, the red LED turns off slowly.
@@ -979,7 +1131,7 @@ For detailed RCP firmware usage, refer to: https://www.silabs.com/documents/publ
 Requirements:
 
 * SiLabs RCP: https://www.silabs.com/development-tools/thunderboard/thunderboard-sense-two-kit[Thunderboard Sense 2 Sensor-to-Cloud Advanced IoT Kit] or https://www.silabs.com/products/development-tools/wireless/mesh-networking/mighty-gecko-starter-kit[EFR32MG Wireless Starter Kit]
-* SiLabs RCP Firmware: See Session 6.2
+* SiLabs RCP Firmware: see the ot-rcp-binaries download above
 * Simplicity Commander: Installer for https://www.silabs.com/documents/public/software/SimplicityCommander-Windows.zip[Windows], https://www.silabs.com/documents/public/software/SimplicityCommander-Mac.zip[MAC] or https://www.silabs.com/documents/public/software/SimplicityCommander-Linux.zip[Linux]
 
 From UI:
@@ -1008,8 +1160,8 @@ ssh the Raspberry-Pi in the User System using the command "*ssh ubuntu@IP_addres
 Example output for the above command to generate the dataset value:
 |===
 |ubuntu@ubuntu:~*$* ./certification-tool/backend/test_collections/matter/scripts/OTBR/otbr_start.sh
-nrfconnect/otbr             9185bda                                       083c8472bc52   10 months ago   1.21GB +
-otbr image nrfconnect/otbr:9185bda already installed
+openthread/otbr@sha256:aa02bd1534984be704c84a575f97412c71fab504e6e1f094d0de4e06bfe46cf3   083c8472bc52   10 months ago   1.21GB +
+otbr image openthread/otbr@sha256:aa02bd1534984be704c84a575f97412c71fab504e6e1f094d0de4e06bfe46cf3 already installed
 54d868724cbb0c05c155983d5df5e9a3c1b61cbdafdf38eef2d8d1928f305a
 
 waiting 10 seconds to give the docker container enough time to start up... +
@@ -1064,7 +1216,7 @@ If any issue occurs while using *otbr_start.sh*, follow the steps below to gener
 .. Run the docker:
 +
 |===
-|`sudo docker run -it --rm --privileged --network otbr -p 8080:80 --sysctl "net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.all.forwarding=1" --name otbr -e NAT64=0 --volume /dev/ttyACM0:/dev/ttyACM0 nrfconnect/otbr:9185bda --radio-url spinel+hdlc+uart:///dev/ttyACM0`
+|`sudo docker run -it --rm --privileged --network otbr -p 8080:80 --sysctl "net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.all.forwarding=1" --name otbr -e NAT64=0 --volume /dev/ttyACM0:/dev/ttyACM0 openthread/otbr@sha256:aa02bd1534984be704c84a575f97412c71fab504e6e1f094d0de4e06bfe46cf3 --radio-url spinel+hdlc+uart:///dev/ttyACM0`
 |===
 
 . Generate the Thread form for dataset by entering ‘<Raspberry-Pi IP>:8080’ on the user’s system browser. The OTBR form will be generated as shown below.
@@ -1295,7 +1447,7 @@ To enable the NFC Commissioning tests, the following hardware and software compo
 | https://www.st.com/en/evaluation-tools/stm32wba65i-dk1.html[STM32WBA65I-DK1]
 | STMicroelectronics's STM32WBA65I Discovery Kit (mother board)
 
-| X-NUCLEO-NFC11B2
+| X-NUCLEO-NFC11A1-S
 | STMicroelectronics's NFC expansion board. +
 Note: This board is not yet available on the market. Please contact tania.guidet@st.com to obtain it.
 
@@ -1346,8 +1498,10 @@ Depending on the DUT's network transport, any one of the appropriate pairing mod
 * *'thread-meshcop'* to complete the pairing for the Thread Device using Border Agent (without BLE)
 * *'nfc-thread'* to complete the pairing for the Thread Device using NFC Transport Layer (NTL).
 * *'nfc-wifi'* to complete the pairing for the Wi-Fi Device using NFC Transport Layer (NTL).
+* *'nfc-ethernet'* to complete the pairing for the Ethernet Device using NFC Transport Layer (NTL).
+* *'wifipaf-wifi'* to complete the pairing for the Wi-Fi Device using Wi-Fi PAF (refer to <<wi-fi-paf-commissioning, Wi-Fi PAF Commissioning>>).
 
-Follow the sections below for the project configuration and test execution.
+Follow the sections below for the project configuration and test execution. The complete list of configuration fields is described in <<project-config-reference, Section 8.3, Project Configuration Reference>>.
 
 ==== Projects Menu
 . Open a Web browser from the user's system and enter the IP address of the Raspberry Pi as given in <<th-installation-on-raspberry-pi, Section 4.1.2, TH Installation on Raspberry Pi>>.
@@ -1356,7 +1510,7 @@ Follow the sections below for the project configuration and test execution.
 image:images/img_15.png[]
 
 . A new window will be opened as "Matter Test Harness".
-. Click on the *Create New Project* button. Enter the project name as "Test Project" and edit the Project Config settings to provide additional details.
+. Click on the *Create New Project* button. Enter the project name as "Test Project" and edit the Project Config settings to provide additional details (every field is described in <<project-config-reference, Section 8.3, Project Configuration Reference>>).
 +
 
 [source,xml]
@@ -1390,6 +1544,12 @@ image:images/img_15.png[]
     "chip_timeout": null,
     "chip_use_paa_certs": false,
     "trace_log": true
+  },
+  "th_config": {
+    "prompt_timeout_seconds": 60,
+    "enable_realtime_python_test_logs": null,
+    "enable_container_logs": null,
+    "sdk_container_apps_dir": null
   }
 }
 ----
@@ -1489,13 +1649,11 @@ WARNING: _OTBR needs to be configured and running. TH will not start any OTBR do
 
 ==== NFC Device Mode
 .. NFC-Thread Device Mode:
-Input the DUT configuration details like discriminator: "3840", setup_code:"20202021", and *pairing_mode as "nfc-thread"*.
+Set *pairing_mode as "nfc-thread"*. The `discriminator` and `setup_code` fields are not required — onboarding data is read directly from the NFC tag at runtime and these values are ignored if present.
 +
 [source,xml]
 ----
 "dut_config": {
-  "discriminator": "3840",
-  "setup_code": "20202021",
   "pairing_mode": "nfc-thread",
   "chip_timeout": null,
   "chip_use_paa_certs": false,
@@ -1504,13 +1662,11 @@ Input the DUT configuration details like discriminator: "3840", setup_code:"2020
 ----
 
 .. NFC-WiFi Device Mode:
-Input the DUT configuration details like discriminator: "3840", setup_code:"20202021", and *pairing_mode as "nfc-wifi"*.
+Set *pairing_mode as "nfc-wifi"*. The `discriminator` and `setup_code` fields are not required — onboarding data is read directly from the NFC tag at runtime and these values are ignored if present.
 +
 [source,xml]
 ----
 "dut_config": {
-  "discriminator": "3840",
-  "setup_code": "20202021",
   "pairing_mode": "nfc-wifi",
   "chip_timeout": null,
   "chip_use_paa_certs": false,
@@ -1518,7 +1674,20 @@ Input the DUT configuration details like discriminator: "3840", setup_code:"2020
 }
 ----
 
-.. To validate test cases using *nfc-thread* or *nfc-wifi*, the following parameter must be included in the test parameters, irrespective of the test case-specific arguments:
+.. NFC-Ethernet Device Mode:
+Set *pairing_mode as "nfc-ethernet"*. The `discriminator` and `setup_code` fields are not required — onboarding data is read directly from the NFC tag at runtime and these values are ignored if present.
++
+[source,xml]
+----
+"dut_config": {
+  "pairing_mode": "nfc-ethernet",
+  "chip_timeout": null,
+  "chip_use_paa_certs": false,
+  "trace_log": true
+}
+----
+
+.. To validate test cases using *nfc-thread*, *nfc-wifi*, or *nfc-ethernet*, the following parameter must be included in the test parameters, irrespective of the test case-specific arguments:
 +
 [source,xml]
 ----
@@ -1533,6 +1702,12 @@ e.g.,
 }
 ----
 NFC_Reader_index tells the test which NFC reader hardware to use (in case there are multiple NFC Readers), and must be set correctly based on the ATL setup. If there is only one NFC reader, its index is 0.
+
+.. `qr-code` in test parameters:
++
+For *commissioning* test cases under NFC pairing modes, the `qr-code` field in `test_parameters` is automatically ignored — onboarding data comes from the NFC tag, not from a QR code. Including it will not cause an error, but it will be ignored.
++
+For *non-commissioning* test cases (e.g., `TC_DD_1_5`), `qr-code` is a legitimate test input and must be preserved. It is passed to the test as-is and is not stripped.
 
 
 ==== Thread Pairing Mode (using Border Agent)
@@ -1562,7 +1737,7 @@ NFC_Reader_index tells the test which NFC reader hardware to use (in case there 
 ----
 
 ==== PAA Certificates
-For the case that the DUT requires a PAA certificate to perform a pairing operation, input "true" for the flag "chip_tool_use_paa_certs" to configure the Test-Harness to use them.
+For the case that the DUT requires a PAA certificate to perform a pairing operation, input "true" for the flag "chip_use_paa_certs" to configure the Test-Harness to use them.
 [source,xml]
 ----
 "dut_config": {
@@ -1629,6 +1804,8 @@ WARNING: This is an invalid configuration. TH will not accept both parameters se
   "timeout": 300
 }
 ----
++
+NOTE: This `test_parameters.timeout` controls how long the chip-tool/Python test *execution* is allowed to run. It is unrelated to the interactive user-prompt timeout (`th_config.prompt_timeout_seconds`) described in <<user-prompt-timeout-configuration, User Prompt Timeout Configuration>>.
 
 
 On completion of the "network" and the "dut_config" configuration, select the *Update* and then *Create* button to create the Test Project.
@@ -1696,6 +1873,248 @@ image:images/img_30.png[]
 ==== Settings Menu
 
 Click on the "*Select theme*" option drop-down to select the different theme for the user interface.
+
+[#project-config-reference]
+=== Project Configuration Reference
+
+Each project stores its test environment as a single JSON document, the *project configuration*. The same document is shown in the *Project Config* field of the web UI and is read and written by the CLI commands `th-cli project create`, `project update`, `project edit`, `project list --json` and `run-tests --config`. This section describes how the configuration can be edited, its structure, and which fields are mandatory.
+
+==== Editing the Project Configuration
+
+The configuration can be edited from the web UI or from the CLI. Both save the configuration through the same Test-Harness API, so the same validation applies to either.
+
+[cols="1,3,3", options="header"]
+|===
+| Task | Web UI | CLI
+
+| Create a project
+| *Create New Project*: the *Project Config* field is pre-filled with the default configuration. Edit it, select *Update* and then *Create* (see <<projects-menu, Projects Menu>>).
+| `th-cli project create --name "<name>" --config <file>`
+
+| View the configuration of a project
+| Select *Edit* on the project in the project list.
+| `th-cli project list --id <ID> --json`
+
+| Edit the configuration of an existing project
+| Select *Edit* on the project in the project list. The text area holds a JSON document with two entries, `config` and `pics`. Edit it and apply the change.
+| `th-cli project edit --id <ID>` opens only the `config` portion in your editor (`$VISUAL` or `$EDITOR`).
+
+| Replace the configuration with the content of a file
+| Paste the new JSON into the *Edit* text area.
+| `th-cli project update --id <ID> --config <file>`
+
+| Copy a project, with its configuration, to another Test-Harness
+| Not available in the UI.
+| `th-cli project export` and `th-cli project import`
+|===
+
+Notes:
+
+* `project update` and the UI replace the whole `config` object, not individual fields. Use `th-cli project edit` to change one or two values without re-creating the full document.
+* When `th-cli project edit` is used, the CLI checks the JSON before saving. If the JSON is invalid, or if the Test-Harness rejects the configuration, the editor reopens with your edit preserved and an explanation of the problem. If you added a key that was not in the original configuration, the CLI lists it and asks for confirmation (see <<project-config-validation, Validation Rules>> for why this matters).
+* The UI and the CLI do not update each other live. If a project is edited in both, the last save wins. Reload the project list in the UI after editing with the CLI.
+* The file passed to `--config` can be either the configuration alone (`{"network": {...}, "dut_config": {...}}`) or a full project document (`{"name": "...", "config": {...}}`), so the output of `project export` can be reused. JSON does not allow comments.
+* `th-cli run-tests --config <file>` applies the file to that test run only. It does not change the configuration stored in the project.
+
+TIP: The simplest way to start a new configuration is the default one pre-filled by the UI, or the configuration of an existing project printed by `th-cli project list --id <ID> --json`.
+
+==== Structure and Mandatory Fields
+
+[cols="2,2,1,5", options="header"]
+|===
+| Key | Type | Required | Description
+
+| `network`
+| object
+| Yes
+| Network settings. It must contain both `wifi` and `thread`, even when the DUT uses neither of them (see below).
+
+| `dut_config`
+| object
+| Yes
+| DUT pairing settings (see below).
+
+| `test_parameters`
+| object or `null`
+| No
+| Test parameters passed to the test cases (see <<test-parameters, Test Parameters>>). `qr-code` and `manual-code` cannot be used together.
+
+| `th_config`
+| object
+| No
+| Test-Harness settings. When omitted, the defaults listed below apply.
+|===
+
+===== `dut_config`
+
+[cols="2,2,1,5", options="header"]
+|===
+| Key | Type | Required | Description
+
+| `pairing_mode`
+| string
+| Yes
+| One of `onnetwork`, `ble-wifi`, `ble-thread`, `thread-meshcop`, `nfc-wifi`, `nfc-thread` or `wifipaf-wifi`. See <<project-configuration, Project Configuration>> for when to use each mode.
+
+| `discriminator`
+| string
+| Yes, except for NFC modes
+| DUT discriminator, for example `"3840"`. For `nfc-wifi` and `nfc-thread` it is optional, as the onboarding data is read from the NFC tag.
+
+| `setup_code`
+| string
+| Yes, except for NFC modes
+| DUT setup code (passcode), for example `"20202021"`. Optional for the NFC modes, as above.
+
+| `chip_use_paa_certs`
+| boolean
+| Yes
+| The key must be present, with either `true` or `false`. Omitting it is an error: it does not fall back to a default value. `true` makes the Test-Harness use the PAA certificates installed in `/var/paa-root-certs/` (see <<paa-certificates, PAA Certificates>>).
+
+| `trace_log`
+| boolean
+| Yes
+| The key must be present, with either `true` or `false`. Omitting it is an error: it does not fall back to a default value. When `true`, SDK Python tests run with trace logging enabled (`--trace-to json:log`).
+
+| `chip_timeout`
+| string or `null`
+| No
+| Accepted for compatibility, but not currently used by the Test-Harness. Leave it as `null`.
+
+| `enhanced_setup_flow`
+| object
+| No
+| Used to run SDK Python tests against a DUT that implements the Enhanced Setup Flow (Terms and Conditions). When present, both entries are mandatory: `tc_user_response` (integer), passed to the test as `--tc-acknowledgements`, and `tc_version` (integer), passed as `--tc-acknowledgements-version`. The test is also started with `--require-tc-acknowledgements 1`.
+|===
+
+===== `network.wifi`
+
+[cols="2,2,1,5", options="header"]
+|===
+| Key | Type | Required | Description
+
+| `ssid`
+| string
+| Yes
+| Wi-Fi network name used for Wi-Fi pairing.
+
+| `password`
+| string
+| Yes
+| Wi-Fi network password.
+
+| `interfaces`
+| list of strings
+| No (default: empty list)
+| Names of the host Wi-Fi interfaces dedicated to the Wi-Fi Fixture, for example `["wlx6ccdd6c589f0"]`. Naming at least one interface is what makes the Test-Harness start the Wi-Fi Fixture container. The Test-Harness needs exclusive use of these interfaces; the test fails to start if a host service manages one of them. See <<no-link-local-ipv6-address-assigned-to-the-wi-fi-fixture-interface, No Link-Local IPv6 Address Assigned to the Wi-Fi Fixture Interface>>.
+
+| `docker_image`
+| string or `null`
+| No
+| Docker image used for the Wi-Fi Fixture container. When omitted or `null`, the default image is used.
+|===
+
+===== `network.thread`
+
+`thread` takes one of two forms.
+
+*Test-Harness border router* (the Test-Harness starts the OTBR container using an RCP dongle):
+
+[cols="2,2,1,5", options="header"]
+|===
+| Key | Type | Required | Description
+
+| `rcp_serial_path`
+| string
+| Yes
+| Serial device of the RCP dongle, for example `/dev/ttyACM0`.
+
+| `rcp_baudrate`
+| integer
+| Yes
+| Baud rate of the RCP serial connection, for example `115200`.
+
+| `on_mesh_prefix`
+| string
+| Yes
+| On-mesh prefix, for example `fd11:22::/64`.
+
+| `network_interface`
+| string
+| Yes
+| Host network interface used by the border router, for example `eth0`.
+
+| `dataset`
+| object
+| Yes
+| Thread dataset. All of `channel`, `panid`, `extpanid`, `networkkey` and `networkname` are mandatory strings.
+
+| `otbr_docker_image`
+| string or `null`
+| No
+| OTBR Docker image. When `null`, the default image is used.
+|===
+
+*External border router* (the Thread network already exists; used with `thread-meshcop`):
+
+[cols="2,2,1,5", options="header"]
+|===
+| Key | Type | Required | Description
+
+| `operational_dataset_hex`
+| string
+| Yes
+| Active operational dataset as a hex string.
+
+| `ba_host`
+| string
+| Only for `thread-meshcop`
+| Host or IP address of the Thread Border Agent.
+
+| `ba_port`
+| integer
+| Only for `thread-meshcop`
+| Port of the Thread Border Agent, for example `5684`.
+|===
+
+===== `th_config`
+
+[cols="3,2,2,5", options="header"]
+|===
+| Key | Type | Default | Description
+
+| `prompt_timeout_seconds`
+| integer
+| `60`
+| How long the Test-Harness waits for an answer to a user prompt. See <<user-prompt-timeout-configuration, User Prompt Timeout Configuration>>.
+
+| `enable_realtime_python_test_logs`
+| boolean or `null`
+| `null`
+| `null` defers to the `ENABLE_REALTIME_PYTHON_TEST_LOGS` environment variable. See <<python-test-logging-configuration, Python Test Logging Configuration>>.
+
+| `enable_container_logs`
+| boolean or `null`
+| `null`
+| `null` defers to the `ENABLE_CONTAINER_LOGS` environment variable. See <<container-logging-configuration, Container Logging Configuration>>.
+
+| `sdk_container_apps_dir`
+| string or `null`
+| `null`
+| `null` defers to the `SDK_CONTAINER_APPS_DIR` environment variable. See <<sdk-container-apps-dir, SDK Container Apps Directory>>.
+|===
+
+[#project-config-validation]
+==== Validation Rules
+
+When a configuration is saved, the Test-Harness checks it as follows:
+
+* `network` and `dut_config` are mandatory, and `network` must contain `wifi` and `thread`.
+* In `dut_config`, `pairing_mode`, `chip_use_paa_certs` and `trace_log` must always be present. A missing key is rejected; the Test-Harness does not substitute a default value for it.
+* Any key in `dut_config` other than the ones listed above is *rejected*, and the error message lists the valid keys.
+* An unknown key anywhere *else* in the configuration is *silently ignored*, not rejected. The configuration is saved exactly as typed, but the Test-Harness never reads the unknown key. A misspelled key, such as `prompt_timeout_second` in `th_config`, therefore causes no error and the default value is used instead, so check key names against the tables above. The default configuration also contains a `fabric_id` entry in `network`, which the Test-Harness ignores.
+* `qr-code` and `manual-code` in `test_parameters` are mutually exclusive.
+* With `thread-meshcop`, `ba_host` and `ba_port` are mandatory in `network.thread`.
 
 
 <<<
@@ -1952,6 +2371,7 @@ WARNING: Currently, WIFI_SSID with special characters or empty spaces is not sup
 * *$BLE_INTERFACE_ID*: Interface ID for BLE interface (e.g., 0 for default, which usually works)
 * *$THREAD_DATASET_HEX*: Thread operational dataset as a hex string (e.g., output of dataset active -x in OpenThread CLI on an existing end-device
 
+[[common-steps]]
 ===== Common Steps
 
 |===
@@ -2017,6 +2437,15 @@ Execute the below command in the docker for the BLE+Thread pairing:
 |`rm -f admin_storage.json && python3 python_testing/scripts/sdk/TC_RR_1_1.py --discriminator $DISCRIMINATOR --passcode $SETUP_PASSCODE --commissioning-method ble-thread --paa-trust-store-path /paa_roots --storage-path admin_storage.json --thread-dataset-hex $THREAD_DATASET_HEX --ble-interface-id $BLE_INTERFACE_ID`
 |===
 
+===== For CNET Tests
+
+CNET (Network Commissioning cluster) test cases manage Wi-Fi networks directly through the host's `wpa_supplicant` control interface, so the `chip-cert-bins` container needs an additional volume mapping for `/var/run/wpa_supplicant` on top of the <<common-steps,Common Steps>> command:
+
+|===
+|`docker run -v $PATH_TO_PAA_ROOTS:/paa_roots -v /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket -v /home/ubuntu/certification-tool/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing:/root/python_testing -v $(pwd):/launch_dir -v /var/run/wpa_supplicant:/var/run/wpa_supplicant --privileged --network host -it connectedhomeip/chip-cert-bins:<SDK SHA RECOMMENDED>`
+|===
+
+NOTE: Without this mapping, CNET test cases will fail to reach `wpa_supplicant` and cannot add, update, or remove Wi-Fi networks.
 
 ===== Post-Test Steps
 
@@ -2147,11 +2576,11 @@ TH expects the SDK Python Tests to follow a certain template. New tests are bein
 
 image:images/img_61.png[SDK Python Tests - Suites]
 
-. Python Testing Suite
+. Python Testing Suite - Auto commissioning
   * For test cases that follow the expected template and have a commissioning first step.
   * The user will be asked to make sure that the DUT is in Commissioning Mode at the start of the test suite setup and then the DUT will be commissioned.
   * The commissioning will be kept throughout the execution of all its tests.
-. Python Testing Suite - No commissioning
+. Python Testing Suite - No auto commissioning
   * For test cases that follow the expected template but don't have a commissioning first step.
   * The selected tests will be executed without commissioning the DUT.
   * The user will be asked to make sure that the DUT is in Commissioning Mode at the start of each test.
@@ -2170,39 +2599,41 @@ The TH is now storing the last commissioning information, so a prompt will prese
 
 image:images/img_67.png[SDK Python Tests - Reuse commissioning information  prompt]
 
+[#python-test-logging-configuration]
 ===== Python Test Logging Configuration
 The TH supports two modes for displaying Python test logs:
 
-* *Real-time logging*: Logs are displayed incrementally as each test step completes
-* *Batch logging (default)*: All logs are displayed at once after test execution completes
+* *Real-time logging (default)*: Logs are displayed incrementally as each test step completes
+* *Batch logging*: All logs are displayed at once after test execution completes
 
-To configure the logging mode, add or update the `ENABLE_REALTIME_PYTHON_TEST_LOGS` environment variable in the `.env` file located in the *root* of the certification-tool directory (i.e. `certification-tool/.env`). Note: do *not* edit `certification-tool/backend/.env` — that file is not used by the backend container:
+The logging mode is configured per project with `th_config.enable_realtime_python_test_logs` in the project's configuration (see <<user-prompt-timeout-configuration, User Prompt Timeout Configuration>> for where `th_config` lives in the project JSON). This takes effect immediately on the next test run — no container restart needed:
 
-[source,shell]
+[source,xml]
 ----
-# Enable real-time logging
-ENABLE_REALTIME_PYTHON_TEST_LOGS=True
-
-# Enable batch logging (default)
-ENABLE_REALTIME_PYTHON_TEST_LOGS=False
+"th_config": {
+  "enable_realtime_python_test_logs": false
+}
 ----
 
+Set it to `false` to use batch logging for that project. Set it to `true`, or leave it `null`/omit the key, to use real-time logging (default).
+
+[#container-logging-configuration]
 ===== Container Logging Configuration
 The TH supports optional logging of container operations for debugging and troubleshooting purposes:
 
 * *Container logging disabled (default)*: No container operation logs are displayed
 * *Container logging enabled*: Displays detailed Docker container operations including creation, destruction, and file copy operations
 
-To configure container logging, add or update the `ENABLE_CONTAINER_LOGS` environment variable in the same `certification-tool/.env` file:
+The logging mode is configured per project with `th_config.enable_container_logs` in the project's configuration (see <<user-prompt-timeout-configuration, User Prompt Timeout Configuration>> for where `th_config` lives in the project JSON). This takes effect immediately on the next test run — no container restart needed:
 
-[source,shell]
+[source,xml]
 ----
-# Enable container logging
-ENABLE_CONTAINER_LOGS=True
+"th_config": {
+  "enable_container_logs": true
+}
+----
 
-# Disable container logging (default)
-ENABLE_CONTAINER_LOGS=False
-----
+Set it to `true` to enable container logging for that project. Set it to `false`, or leave it `null`/omit the key, to keep it disabled (default).
 
 When enabled, the following container information will be logged:
 
@@ -2211,10 +2642,55 @@ When enabled, the following container information will be logged:
 * File copy operations between host and container
 * Container execution commands
 
-NOTE: After changing any configuration in `./.env`, recreate the TH backend container to apply the new environment variables. Use `docker compose up` instead of `docker restart` — `docker restart` does not re-read the `.env` file:
+[#sdk-container-apps-dir]
+===== Helper App Binaries in the SDK Container
+Some tests launch helper apps from inside the SDK container, for example the OTA Software Update tests TC-SU-2.2 and TC-SU-2.5, which run `chip-ota-provider-app` from the `provider_app_path` test parameter. The binary must exist _inside_ the SDK container.
+
+Set `th_config.sdk_container_apps_dir` to a folder on the TH host to mount it read-only at `/launch_dir/apps` in the SDK container:
+
+[source,xml]
+----
+"th_config": {
+  "sdk_container_apps_dir": "/home/ubuntu/apps"
+}
+----
+
+With the binary at `/home/ubuntu/apps/chip-ota-provider-app`, pass `provider_app_path:/launch_dir/apps/chip-ota-provider-app`, for example `th-cli run-tests -t TC-SU-2.2 --config my-config.json -- --string-arg provider_app_path:/launch_dir/apps/chip-ota-provider-app`.
+
+* The path is resolved on the Docker host, so the TH cannot check that it exists. Docker creates an empty folder if it does not, and the test then fails with `Invalid provider_app_path`. The mount is logged when the SDK container starts.
+* If `sdk_container_apps_dir` is `null` or not set, the TH falls back to the `SDK_CONTAINER_APPS_DIR` environment variable in `certification-tool/.env`. If neither is set, nothing is mounted.
+* The SDK container is recreated for each test suite run, so a changed setting applies on the next run.
+
+NOTE: Without this setting, copy the binary to `/var/tmp` on the TH host, which is mapped to `/logs` in the SDK container, and use `provider_app_path:/logs/chip-ota-provider-app`.
+
+[#user-prompt-timeout-configuration]
+===== User Prompt Timeout Configuration
+During test execution, the TH sometimes prompts the operator for input or confirmation (e.g. to pair the DUT, enter a setup code, or confirm a commissioning step). By default, the operator has 60 seconds to respond before the prompt times out.
+
+This timeout is configurable per project via a `th_config` object in the project's configuration JSON — the same file edited via the *Project Config* field described earlier in this section, and used with `th-cli project create/update --config` and `th-cli run-tests --config`. `th_config` sits alongside `network`, `dut_config`, and `test_parameters`:
+
+[source,xml]
+----
+"th_config": {
+  "prompt_timeout_seconds": 60,
+  "enable_realtime_python_test_logs": null,
+  "enable_container_logs": null,
+  "sdk_container_apps_dir": null
+}
+----
+
+* `prompt_timeout_seconds`: how long, in seconds, the operator has to respond to a user prompt before it times out. Increase this if a test step requires the operator to read output and take a manual action that takes longer than the default 60 seconds.
+* `enable_realtime_python_test_logs`: the per-project override for Python test log display described in <<python-test-logging-configuration,Python Test Logging Configuration>> above.
+* `enable_container_logs`: the per-project override for Docker container operation logging described in <<container-logging-configuration,Container Logging Configuration>> above.
+* `sdk_container_apps_dir`: a folder on the TH host with helper app binaries (e.g. `chip-ota-provider-app`), mounted read-only at `/launch_dir/apps` in the SDK container. See <<sdk-container-apps-dir,Helper App Binaries in the SDK Container>> below.
+
+NOTE: `th_config.prompt_timeout_seconds` controls the interactive user-prompt timeout. It is unrelated to `test_parameters.timeout`, which controls the chip-tool/Python test *execution* timeout (see the "Overwrite the default timeout" step under Project Configuration, above) — the two settings sit close together in the same JSON file but govern different things.
+
+When using the CLI, the prompt timeout can also be overridden for a single run without editing the project configuration:
+
 [source,shell]
 ----
-docker compose up -d backend
+th-cli run-tests --tests-list TC-ACE-1.1 --prompt-timeout 300
 ----
 
 <<<
@@ -2242,15 +2718,24 @@ The Matter Test-Harness Command Line Interface (CLI) provides a powerful command
 
 This quick guide shows you how to start testing in 5 minutes:
 
-. Install the CLI:
+. Make sure the CLI is installed:
++
+The CLI is installed automatically by the Test-Harness `auto-install.sh` and `auto-update.sh` scripts (see <<th-installation-on-raspberry-pi, Section 4.1.2, TH Installation on Raspberry Pi>> and <<update-existing-th, Section 4.4, Update Existing TH>>), so on the machine that runs the Test-Harness there is nothing else to install. To confirm, open a new terminal and run:
++
+[source,bash]
+----
+th-cli --version
+----
++
+If the command is not found, or if you want to install or update the CLI on its own (for example, on a machine other than the TH), run the CLI install script from a full clone of the Test-Harness repository:
 +
 [source,bash]
 ----
 cd ~/certification-tool/cli
 ./scripts/th_cli_install.sh
 ----
-
-Note: The CLI instalation script is automatically executed when setting up the Matter Test-Harness. If you have not set up the Test-Harness yet, refer to <<matter-test-harness-setup, Section 4, Matter Test-Harness Setup>>. Otherwise, you can run the above command to install or update the CLI whenever needed.
++
+NOTE: The script needs the whole repository (not only the `cli` folder), because it copies a shared constants file from the `backend` folder. It also needs Poetry, which the Test-Harness install scripts provide, and installs `pipx` when it is missing. If `th-cli` is not found right after the installation, open a new terminal so the updated `PATH` is loaded.
 
 . Configure connection to Test-Harness:
 +
@@ -2265,7 +2750,7 @@ Edit `~/certification-tool/cli/config.json`:
 +
 The `hostname` field in `config.json` tells the CLI where to find the Test Harness (TH) backend — it is *not* the address of the DUT.
 +
-If `th-cli` is installed on a *separate machine from the TH* (e.g. a laptop connecting to a TH running on a lab Raspberry Pi or server), set `hostname` to the TH host's actual IP address, as shown in the above example (`192.168.1.100`). 
+If `th-cli` is installed on a *separate machine from the TH* (e.g. a laptop connecting to a TH running on a lab Raspberry Pi or server), set `hostname` to the TH host's actual IP address, as shown in the above example (`192.168.1.100`).
 +
 If TH and `th-cli` are running on the *same machine*, since everything is local, this step is not needed - the CLI defaults to `hostname: "localhost"` automatically.
 
@@ -2301,7 +2786,12 @@ th-cli --version
 
 # Check Test-Harness runner status
 th-cli test-runner-status
+
+# Check Test-Harness runner status in JSON format
+th-cli test-runner-status --json
 ----
+
+`th-cli --version` prints the CLI's own version and git SHA, followed by a Backend/SDK version breakdown fetched from the server: the backend version and SHA, the SDK SHA and Docker tag, and the database revision. If the server is unreachable, the CLI still prints its own version and reports that server versions could not be retrieved.
 
 ==== View Available Tests
 
@@ -2319,9 +2809,27 @@ th-cli available-tests --json
 # Filter by cluster
 th-cli available-tests --cluster ACE
 
+# Group test cases by cluster, 4 per line
+th-cli available-tests --group-by-cluster
+
 # Filter by test case
 th-cli available-tests | grep "TC-ACE"
 ----
+
+[#cli-rescan-tests]
+==== Rescan Test Collections
+
+Re-run test collection discovery on the backend, without restarting it. This picks up
+newly added or edited side-loaded custom test scripts (see <<side-load-rescan, Rescanning
+Side-Loaded Test Cases>>).
+
+[source,bash]
+----
+th-cli rescan-tests
+----
+
+NOTE: This fails with an error if a test run is currently executing. Wait for it to finish, or
+run `th-cli abort-testing`, then try again.
 
 ==== Running Tests
 
@@ -2349,12 +2857,64 @@ th-cli run-tests --tests-list TC-ACE-1.1 --config my_config.json
 # Use PICS configuration
 th-cli run-tests --tests-list TC-ACE-1.1 --pics-config-folder ./pics_files/
 
+# Override the user-prompt timeout for this run only (seconds)
+th-cli run-tests --tests-list TC-ACE-1.1 --prompt-timeout 300
+
 # Assign to existing project
 th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5
+
+# Disable the real-time web log viewer for this run
+th-cli run-tests --tests-list TC-ACE-1.1 --no-streaming
 ----
+
+`--no-streaming` disables the browser-based real-time log viewer (enabled by default, normally reachable at a URL printed at the start of the run); logs are still written to the local log file either way.
 
 WARNING: If the *project-id* is not specified, a default project called *CLI Project Execution* will be used (*or* created if not presented) for the test run. Please make sure to use the appropriate project-id if you want to assign the test run to a specific project. +
 You can verify to the existing projects using the `th-cli project list` command, referred at <<project-management, Section 11.3.4, Project Management>>.
+
+NOTE: `--prompt-timeout` is execution-only — it overrides `th_config.prompt_timeout_seconds` (see <<user-prompt-timeout-configuration, User Prompt Timeout Configuration>>) for this run without persisting the change to the project's configuration.
+
+==== TC Parameters Mapping File (`--tc-params-file` / `-m`)
+
+When running multiple test cases that each require different PIXIT parameters (e.g. `endpoint`, `int-arg`, `string-arg`), you can consolidate all parameter definitions into a single JSON mapping file instead of manually updating the project configuration before each run.
+
+The mapping file is a JSON object whose keys are TC IDs and whose values are `test_parameters` dicts, using the same format accepted by the project configuration.
+
+**Mapping file format:**
+
+[source,json]
+----
+{
+  "TC-ACE-1.1":      { "int-arg": "PIXIT.ACE.APPENDPOINT:1", "timeout": "300" },
+  "TC-ACE-1.3":      { "endpoint": "1" },
+  "TC-MCORE-FS-1.3": { "string-arg": "PIXIT.MCORE.ENDPOINT:3" },
+  "TC-AVSM-2.10":    { "int-arg": "PIXIT.AVSM.ENDPOINT:1 PIXIT.AVSM.STREAMTYPE:1" }
+}
+----
+
+**Usage:**
+
+[source,bash]
+----
+# Run a single test, supplying its parameters from the mapping file
+th-cli run-tests --tests-list TC-ACE-1.3 --project-id 10 -m mapping_tc.json
+
+# Run multiple tests; only the entries present in the mapping file are applied
+th-cli run-tests --tests-list TC-ACE-1.1,TC-ACE-1.3,TC-MCORE-FS-1.3 -m mapping_tc.json
+----
+
+**Parameter priority (lowest → highest):**
+
+[cols="1,3", options="header"]
+|===
+| Source | Description
+| Project configuration | Values stored in the TH project (persistent baseline)
+| `--tc-params-file` | Parameters from the mapping file — override the project config for matched TC IDs
+| `--config` file | Execution-only config file passed via `--config` — overrides the mapping file
+| `-- inline args` | Arguments passed after `--` on the command line — always take precedence
+|===
+
+This means the mapping file values *win over the project config* but are still overridden by an explicit `--config` file or inline `--` arguments, giving you full flexibility to fine-tune individual runs without touching the project.
 
 ==== Project Management
 
@@ -2371,7 +2931,7 @@ th-cli project create --name "Door Lock Project" --config project_config.json
 
 NOTE: *Tip:* +
 The project configuration structure from an existing project may be verified using the following CLI command `th-cli project list --id <PROJECT-ID> --json`. +
-That way it's possile to create new projects and update based on existing configurations.
+That way it's possible to create new projects and update based on existing configurations.
 
 **List projects:**
 
@@ -2398,6 +2958,54 @@ th-cli project update --id 5 --config updated_config.json
 th-cli project delete --id 5
 ----
 
+**Edit project config interactively:**
+
+[source,bash]
+----
+# Open the project's current config in your local editor and save to persist changes
+th-cli project edit --id 5
+----
+
+Use this to tweak one or two fields (e.g. a `th_config` or `dut_config` value) without exporting, hand-editing, and re-importing a full config file. The editor opens via `$EDITOR`/`$VISUAL` (falling back to `vim`/`nano`/`vi`); on save, the CLI validates your changes, warns before persisting any field it doesn't recognize, and reopens the editor with your edit preserved if something's wrong. Every configuration field, and how this command compares with editing the configuration in the web UI, is described in <<project-config-reference, Section 8.3, Project Configuration Reference>>.
+
+NOTE: *Tip:* +
+For the full behavior — retry handling on invalid input, the new-field confirmation prompt, and how to pick a different editor via `$VISUAL`/`$EDITOR` — run `th-cli project edit --help` or see the https://github.com/project-chip/certification-tool-cli/blob/main/README.md#edit-project[CLI README].
+
+[#cli-download-project-logs]
+**Download project logs:**
+
+[source,bash]
+----
+# Download all logs for a project as a flat zip archive (one .log file per test run execution)
+th-cli project logs --id 5
+
+# Download logs grouped by test case state (one inner .zip per execution)
+th-cli project logs --id 5 --grouped
+
+# Save to a specific output file instead of the default '<project-name>-logs.zip'
+th-cli project logs --id 5 --output-file project5-logs.zip
+----
+
+NOTE: This command downloads a single zip archive containing the logs for *every* test run execution belonging to the project, which can take a while for projects with many or large executions — the CLI prints a notice while the download is in progress. +
+If the project has no test run executions yet, the command reports that there is nothing to download instead of writing an empty zip file.
+
+[#cli-export-import-project]
+**Export and import a project:**
+
+The `project export` and `project import` subcommands export a project's configuration to a JSON file and import it again, letting you copy a project's setup (including PICS) between Test-Harness instances or reuse it as a template for a new project.
+
+[source,bash]
+----
+# Export project 5 to '<project-name>-project-config.json'
+th-cli project export --id 5
+
+# Export to a specific output file
+th-cli project export --id 5 --output-file door-lock-project.json
+
+# Import a previously exported project config, creating a new project
+th-cli project import --file door-lock-project.json
+----
+
 ==== View Test Execution History
 
 [source,bash]
@@ -2410,7 +3018,128 @@ th-cli test-run-execution --all
 
 # Sort by ascending order
 th-cli test-run-execution --sort asc
+
+# Filter by project
+th-cli test-run-execution --project-id 5
+
+# Skip the first 10 (ordered by ID) and fetch the next 20
+th-cli test-run-execution --skip 10 --limit 20
+
+# Print JSON output for more details
+th-cli test-run-execution --json
 ----
+
+TIP: To print the full report of a single test run execution (the file saved by the *Download Report* button in the web UI), add `--id`: `th-cli test-run-execution --id 17 --json > report-17.json`. See <<cli-atl-submission-files, Collecting Files for ATL Submission>>.
+
+[#cli-repeat-execution]
+==== Repeat a Test Run Execution
+
+The `test-run-execution repeat` subcommand creates a new test run execution with the same selected tests and config as an existing one, then starts it and attaches to it the same way `run-tests` does (and the frontend's "Repeat" action does): streaming live test progress and forwarding any user prompts to this terminal.
+
+[source,bash]
+----
+# Repeat execution 87 and immediately start/stream it
+th-cli test-run-execution repeat --id 87
+
+# Override the generated title (the backend always appends an updated timestamp regardless)
+th-cli test-run-execution repeat --id 87 --title my-rerun
+
+# Disable colored output for this execution
+th-cli test-run-execution repeat --id 87 --no-color
+
+# Disable the real-time web log viewer for this execution
+th-cli test-run-execution repeat --id 87 --no-streaming
+----
+
+`--no-streaming` disables the browser-based real-time log viewer (enabled by default, normally reachable at a URL printed at the start of the run); logs are still written to the local log file either way.
+
+[#cli-export-execution]
+==== Export a Test Run Execution
+
+The `test-run-execution export` subcommand exports a test run execution's config and results to a JSON file, which can later be imported into another project with `test-run-execution import`.
+
+[source,bash]
+----
+# Export execution 87 to '<execution-title>-execution.json'
+th-cli test-run-execution export --id 87
+
+# Export to a specific output file
+th-cli test-run-execution export --id 87 --output-file execution-87.json
+----
+
+[#cli-import-execution]
+==== Import a Test Run Execution
+
+The `test-run-execution import` subcommand imports a test run execution previously written by `test-run-execution export` into a given project.
+
+[source,bash]
+----
+# Import a previously exported execution into project 5
+th-cli test-run-execution import --file execution-87.json --project-id 5
+----
+
+[#cli-pics-export]
+==== Export PICS Used by a Test Run Execution
+
+The `test-run-execution pics-export` subcommand exports the PICS actually used by a specific test run execution to a ZIP file.
+
+[source,bash]
+----
+# Export the PICS used by execution 87 to '<execution-title>-pics.zip'
+th-cli test-run-execution pics-export --id 87
+
+# Export to a specific output file
+th-cli test-run-execution pics-export --id 87 --output-file execution-87-pics.zip
+----
+
+[#cli-rename-execution]
+==== Rename a Test Run Execution
+
+The `test-run-execution rename` subcommand renames an existing test run execution.
+
+[source,bash]
+----
+# Rename execution 87
+th-cli test-run-execution rename --id 87 --name "My Renamed Execution"
+----
+
+[#cli-delete-execution]
+==== Delete a Test Run Execution
+
+The `test-run-execution delete` subcommand permanently deletes a test run execution.
+
+[source,bash]
+----
+# Delete execution 87 (prompts for confirmation)
+th-cli test-run-execution delete --id 87
+
+# Delete execution 87 without a confirmation prompt
+th-cli test-run-execution delete --id 87 --yes
+----
+
+WARNING: Deletion is permanent and cannot be undone.
+
+[#cli-archive-execution]
+==== Archive / Unarchive a Test Run Execution
+
+The `test-run-execution archive` and `test-run-execution unarchive` subcommands mark a test run execution as archived or restore it, without deleting it. Archived executions are hidden from the default `test-run-execution` list; pass `--archived` to view them instead.
+
+[source,bash]
+----
+# Archive execution 87
+th-cli test-run-execution archive --id 87
+
+# Unarchive execution 87
+th-cli test-run-execution unarchive --id 87
+
+# List only archived test run executions
+th-cli test-run-execution --archived
+
+# List archived executions for a specific project
+th-cli test-run-execution --archived --project-id 5
+----
+
+NOTE: `--archived` is not applicable when fetching a specific execution via `--id`.
 
 [#cli-download-logs]
 ==== Download Test Execution Logs
@@ -2425,7 +3154,7 @@ th-cli test-run-execution log --id 123
 # Save the flattened JSON log to a file
 th-cli test-run-execution log --id 123 --output-file run_123.log
 
-# Download a grouped log ZIP archive (one file per test case)
+# Download a grouped log ZIP archive (logs grouped by test case state)
 th-cli test-run-execution log --id 123 --grouped
 
 # Download grouped logs to a specific file
@@ -2440,9 +3169,42 @@ NOTE: The `--log` flag on the base `test-run-execution` command is deprecated. U
 ----
 # Deprecated: use `th-cli test-run-execution log --id 123` instead
 th-cli test-run-execution --log --id 123
-----  
+----
 
-NOTE: The `--grouped` option downloads a `.zip` archive with logs organized by test case. For large runs the server may take several minutes to generate the archive.
+NOTE: The `--grouped` option downloads a `.zip` archive containing a list of the test cases for each state, the logs of the executed test suites, and one log file per state with the logs of all test cases that finished in that state. For large runs the server may take several minutes to generate the archive.
+
+[#cli-atl-submission-files]
+==== Collecting Files for ATL Submission
+
+The web UI offers three download buttons for each test run execution in the test history. The CLI provides the same files:
+
+[cols="1,1,3",options="header"]
+|===
+| Web UI button | File | CLI command
+
+| *Download Report*
+| `.json`
+| `th-cli test-run-execution --id 17 --json > report-17.json`
+
+| *Download Logs*
+| `.log`
+| `th-cli test-run-execution log --id 17 --output-file run-17.log`
+
+| *Download Grouped Logs*
+| `.zip`
+| `th-cli test-run-execution log --id 17 --grouped --output-file run-17.zip`
+|===
+
+Replace `17` with the ID of the test run execution, which is listed by `th-cli test-run-execution`. The report command has no `--output-file` option, so the output is redirected to a file. The file names above are examples; the web UI names the files after the test run title.
+
+NOTE: `th-cli test-run-execution export` is not the report to submit to an ATL. It writes a different file, meant to be imported again with `test-run-execution import` (see <<cli-export-execution, Export a Test Run Execution>>).
+
+To submit the results to an ATL:
+
+* *Individual test run upload:* only the `.log` file is necessary.
+* *Bulk upload:* each test run consists of one `.json`, one `.log` and one `.zip` file. Include the files of all test runs in a single outer `.zip` file.
+
+To download the logs of every test run execution of a project at once, use `th-cli project logs` (see <<cli-download-project-logs, Download project logs>>).
 
 ==== Abort Running Tests
 
@@ -2517,6 +3279,8 @@ th-cli run-tests --tests-list TC-ACE-1.1 --no-color
 export TH_CLI_NO_COLOR=1
 th-cli run-tests --tests-list TC-ACE-1.1
 ----
+
+NOTE: `--no-color` is also available on `test-run-execution repeat` (see <<cli-repeat-execution, Repeat a Test Run Execution>>).
 
 ==== Manual Test Cases
 

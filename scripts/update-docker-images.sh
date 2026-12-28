@@ -14,7 +14,7 @@
  # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  # See the License for the specific language governing permissions and
  # limitations under the License.
-ROOT_DIR=$(realpath $(dirname "$0")/..)
+ROOT_DIR=$(realpath "$(dirname "$0")/..")
 SCRIPT_DIR="$ROOT_DIR/scripts"
 
 # Exit in case anything goes wrong
@@ -24,7 +24,7 @@ source "$SCRIPT_DIR/utils.sh"
 
 print_start_of_script
 
-cd $ROOT_DIR
+cd "$ROOT_DIR"
 # Ensure .env exists
 ./scripts/install-default-env.sh
 
@@ -38,9 +38,14 @@ set +e
 print_script_step "Downloading backend Docker image"
 BACKEND_ERR=$(mktemp)
 newgrp docker << END
-docker compose pull backend 2>$BACKEND_ERR
+BACKEND_IMAGE=\$(docker compose config --images backend 2>/dev/null | grep "csa-certification-tool-backend:")
+if ! docker manifest inspect "\$BACKEND_IMAGE" > /dev/null 2>"$BACKEND_ERR"; then
+    exit 42
+fi
+docker compose pull backend
 END
-if [ $? -ne 0 ]; then
+BACKEND_EXIT=$?
+if [ $BACKEND_EXIT -eq 42 ]; then
     BUILD_BACKEND=true
     if grep -q -E "manifest unknown|not found" "$BACKEND_ERR"; then
         printf "\n  NOTE: Pre-built backend image not found in the registry for this branch/tag.\n"
@@ -48,15 +53,22 @@ if [ $? -ne 0 ]; then
     else
         cat "$BACKEND_ERR" >&2
     fi
+elif [ $BACKEND_EXIT -ne 0 ]; then
+    BUILD_BACKEND=true
 fi
 rm -f "$BACKEND_ERR"
 
 print_script_step "Downloading frontend Docker image"
 FRONTEND_ERR=$(mktemp)
 newgrp docker << END
-docker compose pull frontend 2>$FRONTEND_ERR
+FRONTEND_IMAGE=\$(docker compose config --images frontend 2>/dev/null | grep "csa-certification-tool-frontend:")
+if ! docker manifest inspect "\$FRONTEND_IMAGE" > /dev/null 2>"$FRONTEND_ERR"; then
+    exit 42
+fi
+docker compose pull frontend
 END
-if [ $? -ne 0 ]; then
+FRONTEND_EXIT=$?
+if [ $FRONTEND_EXIT -eq 42 ]; then
     BUILD_FRONTEND=true
     if grep -q -E "manifest unknown|not found" "$FRONTEND_ERR"; then
         printf "\n  NOTE: Pre-built frontend image not found in the registry for this branch/tag.\n"
@@ -64,6 +76,8 @@ if [ $? -ne 0 ]; then
     else
         cat "$FRONTEND_ERR" >&2
     fi
+elif [ $FRONTEND_EXIT -ne 0 ]; then
+    BUILD_FRONTEND=true
 fi
 rm -f "$FRONTEND_ERR"
 set -e
@@ -76,15 +90,19 @@ END
 # In case of failure, the images will be built locally
 if $BUILD_BACKEND; then
     print_script_step "Building backend Docker image locally"
+# Heredoc delimiter is intentionally unquoted so the outer shell expands
+# $ROOT_DIR here; the literal quotes that remain are then parsed by the
+# inner `newgrp docker` subshell, correctly handling a path with spaces.
 newgrp docker << END
-    $ROOT_DIR/backend/scripts/build-docker-image.sh
+    "$ROOT_DIR/backend/scripts/build-docker-image.sh"
 END
 fi
 
 if $BUILD_FRONTEND; then
     print_script_step "Building frontend Docker image locally"
+# Same unquoted-heredoc pattern as above - see the comment there.
 newgrp docker << END
-    $ROOT_DIR/frontend/scripts/build-docker-image.sh
+    "$ROOT_DIR/frontend/scripts/build-docker-image.sh"
 END
 fi
 

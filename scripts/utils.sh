@@ -19,28 +19,28 @@ print_script_step()
 {
     info=$1
     #Retreive the script name
-    script_name=`basename "$(realpath $0)"`
+    script_name=$(basename "$(realpath "$0")")
 
     printf "\n\n********************************************************************************\n"
-    printf "$script_name: $info\n"
+    printf '%s: %s\n' "$script_name" "$info"
     printf "********************************************************************************\n"
 }
 
 print_start_of_script()
 {
     #Retreive the script name
-    script_name=`basename "$(realpath $0)"`
+    script_name=$(basename "$(realpath "$0")")
     printf "\n\n################################################################################\n"
-    printf "$script_name: Starting...\n"
+    printf '%s: Starting...\n' "$script_name"
     printf "################################################################################\n"
 }
 
 print_end_of_script()
 {
     #Retreive the script name
-    script_name=`basename "$(realpath $0)"`
+    script_name=$(basename "$(realpath "$0")")
     printf "\n\n################################################################################\n"
-    printf "$script_name: Finishing...\n"
+    printf '%s: Finishing...\n' "$script_name"
     printf "################################################################################\n"
 }
 
@@ -85,14 +85,14 @@ check_ubuntu_os_version()
 
 check_user_name()
 {
-    USER_NAME=$(whoami)
-    if [ "$USER_NAME" != "ubuntu" ]; then
+    USER_NAME=$(id -un)
+    if [ "$USER_NAME" = "root" ]; then
         printf "\n\n"
         printf "###################################################################################\n"
-        printf "######  The Matter certification tool requires the username to be 'ubuntu'  #######\n"
+        printf "######  The Matter certification tool must be run from a non-root user account  ######\n"
         printf "###################################################################################\n"
         printf "#                                                                                 #\n"
-        printf "# After creating the 'ubuntu' user, log in and run the auto-install script again. #\n"
+        printf "# Log in with your regular user account and run the auto-install script again.  #\n"
         printf "#                                                                                 #\n"
         printf "###################################################################################\n"
         return 1
