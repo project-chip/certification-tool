@@ -1821,6 +1821,17 @@ For *commissioning* test cases under NFC pairing modes, the `qr-code` field in `
 +
 For *non-commissioning* test cases (e.g., `TC_DD_1_5`), `qr-code` is a legitimate test input and must be preserved. It is passed to the test as-is and is not stripped.
 
+.. Discovering the parameters a test case accepts:
++
+`GET /api/v1/test_collections` returns, for each test case, a `parameters` list with the `name`, `default` and `type` of each parameter the test accepts (`default` and `type` are `null` when unknown).
++
+* *YAML tests*: the entries of the test's `config`. Each name is a key to set in `test_parameters`, with the default and the type declared in the YAML. `nodeId` and `cluster` are not listed, as the test runner ignores them as test parameters.
+* *Python tests*: the parameters the test script reads (e.g. `self.user_params.get("PIXIT.CANBEMADEBUSY", False)`), found by scanning the script, including the classes it inherits from. The type is inferred from the default value. Parameters whose name starts with `ci_only_` are switches of the SDK's own CI and are not listed. A test that declares its parameters with the SDK's `@pixit` decorator is listed from the declaration, which also gives a `description` and whether the parameter is `required`. The default of a required or sensitive parameter is not published. These are not `test_parameters` keys themselves: pass them through the typed SDK arguments of `test_parameters`, according to the type (e.g. `"bool-arg": "PIXIT.CANBEMADEBUSY:true"`, `"int-arg": "PIXIT.X:5"`, `"string-arg"`, `"float-arg"`, `"json-arg"`, `"hex-arg"`).
++
+NOTE: For Python tests the list is best effort. The SDK does not declare the parameters of a test, so keys built dynamically, or read in code outside the test class and the classes it inherits from, are not listed. The test script and its header comments remain the reference.
++
+The same information is available from the CLI, see <<cli-available-tests-parameters, Show the Parameters of a Test Case>>.
+
 
 ==== Thread Pairing Mode (using Border Agent)
 .. Input the DUT configuration details like discriminator: "3840", setup_code:"20202021", and *pairing_mode as "thread-meshcop"*.
@@ -2935,6 +2946,91 @@ th-cli available-tests --group-by-cluster
 # Filter by test case
 th-cli available-tests | grep "TC-ACE"
 ----
+
+[#cli-available-tests-parameters]
+===== Show the Parameters of a Test Case
+
+`--parameters` lists the test cases that accept parameters, with the collection and suite of each test and the name, type and default value of each parameter. The test IDs after `-t` / `--tests-list` use the same format as `run-tests`: case does not matter, and `-`, `_` and `.` are interchangeable.
+
+[source,bash]
+----
+# All test cases that accept parameters (use --cluster to narrow the list)
+th-cli available-tests --parameters
+th-cli available-tests --parameters --cluster ACE
+
+# Specific test cases, YAML and Python tests together
+th-cli available-tests --parameters -t TC-ACE-1.1,TC_COMPRO_2_3
+
+# Also show an example of the project config that sets those parameters
+th-cli available-tests --parameters --show-example -t TC-ACE-1.1,TC_COMPRO_2_3
+----
+
+Example output (shortened):
+
+[source,text]
+----
+Test Case Parameters
+
+TC-ACE-1.1
+  Collection: SDK YAML Tests
+  Suite:      FirstChipToolSuite
+  Parameters:
+    endpoint  int  default: 0
+
+TC_COMPRO_2_3
+  Collection: SDK Python Tests
+  Suite:      Python Testing Suite - Auto commissioning
+  Parameters:
+    ed_discriminator  int     default: 3841
+    ed_passcode       int     default: 20202021
+    ed_transport      string  default: "wifipaf"
+    ed_app_path       -       default: -
+
+Test cases with parameters: 2 of 2
+
+Project config example (test_parameters, with the defaults as values):
+{
+  "test_parameters": {
+    "endpoint": 0,
+    "int-arg": "ed_discriminator:3841 ed_passcode:20202021",
+    "string-arg": "ed_transport:wifipaf"
+  }
+}
+----
+
+* The *Project config example* is shown only with `--show-example` (which also turns on `--parameters`). It uses the defaults as values, so change them as needed. `test_parameters` is one dictionary for the whole run, so tests that share a parameter name share its value.
+* *YAML parameters* are keys of `test_parameters` on their own. *Python parameters* go through the typed SDK arguments (`bool-arg`, `int-arg`, `float-arg`, `string-arg`, `hex-arg`, `json-arg`) as space-separated `NAME:value` pairs. A parameter with no default, or whose type has no typed argument, is not part of the example: set it yourself with the argument that matches its type. A Python string that is empty or has spaces is also left out, as the backend splits the value of a typed argument on spaces.
+* A Python test that declares its parameters with the SDK's `@pixit` decorator shows a description under each parameter and a `required` marker when the test fails without it. A required parameter with no default is named on a separate `Required ... set them yourself` line of the example.
+* `test_parameters` has one value per name for the whole run. If the selected tests declare different defaults for the same parameter, the first one is used and a `Conflicting defaults` line names the tests and values.
+* Selected test cases that accept no parameters, and test IDs that match nothing, are reported together before the summary line. The command fails when no ID matches.
+* `--json` cannot be combined with `--parameters`, `--show-example` or `--tests-list`. With a backend that does not send the parameters, the command fails with a message instead of reporting that the tests take none.
+* For Python tests the list is best effort, as the SDK does not declare the parameters of a test. Runner options that are not read as test parameters, such as `--endpoint`, are not listed per test, see <<cli-runner-options, List the Test Runner Options>> for the options of the test runner. The test script and its header comments remain the reference.
+* Results that fit on the screen are printed directly, longer ones go through the pager. Set `TH_CLI_NO_COLOR=1` to disable colors.
+
+[#cli-runner-options]
+==== List the Test Runner Options
+
+The Python (SDK) tests run through the SDK test runner, which has options of its own, such as `--timeout` and the typed arguments `--int-arg`, `--bool-arg` and `--string-arg`. They are the same for every test. In `test_parameters` of a project or an execution configuration, an option is a key without the leading dashes (e.g. `"timeout"`, `"int-arg"`).
+
+[source,bash]
+----
+th-cli runner-options
+----
+
+The command prints one option per line, with the `--` prefix, as the option is passed after `--` in `run-tests`:
+
+[source,text]
+----
+--int-arg
+--timeout
+...
+----
+
+* *Where the list comes from*: the backend reads it from the runner inside the SDK container when it starts and on `th-cli rescan-tests`, and caches it.
+* *Validation*: when a test run is created, the `test_parameters` of Python tests are checked against this list, so a mistyped option is caught before the run starts. Parameters declared in the `config` section of YAML tests are accepted too, but are not part of the list.
+* *If the cache is not available*: a warning is printed, no options are listed, and the backend does not validate the `test_parameters` of Python tests. Run `th-cli rescan-tests` to refresh the cache.
+* *API*: `GET /api/v1/test_collections/runner_options` returns `available` and `options` (sorted, without the leading dashes). When the cache is not available, `available` is `false` and `options` is empty, with a `200` response.
+* *Per-test parameters*: the parameters of an individual test are not part of this list, see <<cli-available-tests-parameters, Show the Parameters of a Test Case>>.
 
 [#cli-rescan-tests]
 ==== Rescan Test Collections
