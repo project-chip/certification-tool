@@ -37,6 +37,20 @@ jobs:
         run: |
           th-cli available-tests --compact
 
+      - name: Create a project for the smoke test
+        run: |
+          # run-tests requires a project, and a fresh install has none.
+          TH_CLI_NO_COLOR=1 th-cli project create \
+            --name "arm64-ci-smoke" \
+            --config backend/test_collections/matter/default_project.config \
+            | tee /tmp/th-cli-project.log
+          PROJECT_ID="$(sed -nE "s/.*created with ID ([0-9]+).*/\1/p" /tmp/th-cli-project.log | tail -1)"
+          if [ -z "$PROJECT_ID" ]; then
+            echo "Could not determine the ID of the created project"
+            exit 1
+          fi
+          echo "TH_PROJECT_ID=$PROJECT_ID" >> "$GITHUB_ENV"
+
       - name: Run a sample test with th-cli against a sample app
         run: |
           "$HOME/apps/chip-all-clusters-app" \
@@ -54,6 +68,7 @@ jobs:
 
           printf "1\n" | th-cli run-tests \
             --tests-list "${TH_TEST_CASE_ID}" \
+            --project-id "${TH_PROJECT_ID}" \
             --config backend/test_collections/matter/default_project.config \
             --title "arm64-ci-smoke" \
             --no-color | tee /tmp/th-cli-run.log
@@ -67,5 +82,6 @@ jobs:
             logs/
             /tmp/chip-all-clusters-app.log
             /tmp/chip-all-clusters-app.json
+            /tmp/th-cli-project.log
             /tmp/th-cli-run.log
           if-no-files-found: ignore

@@ -70,9 +70,14 @@ Use an interactive session: the script needs `sudo` for the OTBR container and
 ssh -t ubuntu@<TH-IP>
 export DUT_DISCRIMINATOR=3840 DUT_SETUP_CODE=20202021
 export THREAD1_DATASET_HEX=<dataset 1 hex>
+export PROJECT_ID=<project ID>                               # see `th-cli project list`
 scripts/utils/run_cnet_4_12.sh --start-otbr --prepare-only   # prepare, check, stop
 scripts/utils/run_cnet_4_12.sh --start-otbr                  # prepare and run
 ```
+
+`PROJECT_ID` is the ID of the TH project the run belongs to. It is required: `th-cli
+run-tests` no longer falls back to a default project. List the projects with
+`th-cli project list`, or create one with `th-cli project create --name <name>`.
 
 Drop `--start-otbr` when `otbr-chip` is already running. `--dry-run` prints what
 would be done and changes nothing.
@@ -93,7 +98,7 @@ The script:
 5.  checks that the OTBR is `leader`, the SRP server is `running` and the
     network data has a DNS/SRP service;
 6.  writes `~/cnet412_config.json` (dataset 1 as the Thread network, dataset 2 as
-    the PIXIT) and starts `th-cli run-tests --tests-list TC_CNET_4_12`.
+    the PIXIT) and starts `th-cli run-tests --tests-list TC_CNET_4_12 --project-id $PROJECT_ID`.
 
 Environment variables (optional): `THREAD2_DATASET_HEX`, `THREAD2_CHANNEL`,
 `OTBR_ON_MESH_PREFIX`, `INFRA_IFACE`, `OTBR_CONTAINER`, `CONFIG_FILE`,

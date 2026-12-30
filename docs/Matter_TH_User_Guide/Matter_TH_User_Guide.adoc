@@ -54,8 +54,8 @@ endif::[]
 | Matter 1.5       | v2.14+fall2025     | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/4825[Causeway Link] | ca9d111      | To install, use the tag "v2.14+fall2025" in the instructions of <<fresh_install>>
 | Matter 1.5.1     | v2.14.1+winter2026       | N/A                                                                                   | https://groups.csa-iot.org/wg/members-all/document/folder/5210[Causeway Link] | e9ecfc2      | To install, use the branch "v2.14.1+winter2026" in the instructions of <<fresh_install>>
 | Matter 1.6     | v2.15+spring2026     | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5452[Causeway Link] | b91b83f      | To install, use the branch "v2.15+spring2026" in the instructions of <<fresh_install>>
-| Matter 1.6.1   | v2.15.1+spring2026   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5598[Causeway Link] | df8bd03      | To install, use the branch "v2.15.1+spring2026" in the instructions of <<fresh_install>>
-| Matter 1.7     | v2.16+winter2026     | N/A                                                                                         | TBD | 5de5010      | To install, use the branch "v2.16+winter2026" in the instructions of <<fresh_install>>
+| Matter 1.6.1   | v2.15.1+summer2026   | N/A                                                                                         | https://groups.csa-iot.org/wg/members-all/document/folder/5598[Causeway Link] | e91ea83      | To install, use the branch "v2.15.1+summer2026" in the instructions of <<fresh_install>>
+| Matter 1.7     | v2.16+winter2026     | N/A                                                                                         | TBD | 267e739      | To install, use the branch "v2.16+winter2026" in the instructions of <<fresh_install>>
 | Matter 1.8     | {th-version} | N/A                                                                                                 | TBD | a7c8170      | To install, use the branch "{th-version}" in the instructions of <<fresh_install>>
 |===
 
@@ -166,25 +166,36 @@ endif::[]
 | 70          | 21-Aug-2026  | [Apple]Antonio Melo Jr.             | * Added the `th_config` project configuration object and the User Prompt Timeout Configuration section. +
                                                                      * Updated Python Test Logging Configuration section to document the `th_config.enable_realtime_python_test_logs` per-project override. +
                                                                      * Documented the `--prompt-timeout` CLI flag for `run-tests`.
-| 71          | 03-Sep-2026  | [Apple]Romulo Quidute               | * Updated Section 7.1 to use the current standalone nRF Util executable instead of the deprecated pip-based nrfutil package, and to clarify RCP dongle flashing can be done from a separate Mac/PC.
-| 72          | 04-Sep-2026  | [Apple]Antonio Melo Jr.             | * Updated Container Logging Configuration section to document the `th_config.enable_container_logs` per-project override (issue #1091).
-| 73          | 10-Sep-2026  | [Google]Andrey Khodyrev             | * Added 'For CNET Tests' section with wpa_supplicant volume mapping instructions for the SDK docker container.
-| 74          | 10-Sep-2026  | [Apple]Romulo Quidute               | * Added Repeat, Export, and Import a Test Run Execution sections to the CLI documentation.
-| 75          | 21-Sep-2026  | [Apple]Romulo Quidute               | * Added PICS Export, Rename, Delete, and Archive/Unarchive Test Run Execution sections to the CLI documentation.
-| 76          | 23-Sep-2026  | [Apple]Romulo Quidute               | * Updated OTBR docker image references in the Thread dataset generation section to match the new default (`openthread/otbr` digest-pinned image), replacing the obsolete `nrfconnect/otbr:9185bda`.
-| 77          | 28-Sep-2026  | [Apple]Romulo Quidute               | * Documented `project export`/`project import`, and added missing flag examples for `run-tests --no-streaming`, `test-run-execution` list filters (`--project-id`, `--skip`, `--limit`, `--json`), `available-tests --group-by-cluster`, `test-runner-status --json`, and the `--version` Backend/SDK breakdown.
-| 78          | 29-Sep-2026  | [Apple]Karsten Sperling             | * Added trouble shooting guidance for Wi-Fi Fixture interfaces.
-| 79          | 05-Oct-2026  | [Apple]Romulo Quidute               | * Added `th_config.sdk_container_apps_dir` documentation for mounting helper app binaries into the SDK container.
-| 80          | 19-Oct-2026  | [Apple]Antonio Melo Jr.             | * Clarified that the Test-Harness CLI is installed and updated by `auto-install.sh` and `auto-update.sh` (and not by `start.sh`), in the installation, update and CLI Quick-Start sections (issue #1154). +
+| 71          | 01-Sep-2026  | [GRL]Pradeep G                      | * Updated the all members causeway location url for Matter 1.6.1 (v2.15.1+summer2026) in the Test-Harness Links section.
+| 72          | 03-Sep-2026  | [Apple]Romulo Quidute               | * Updated Section 7.1 to use the current standalone nRF Util executable instead of the deprecated pip-based nrfutil package, and to clarify RCP dongle flashing can be done from a separate Mac/PC.
+| 73          | 04-Sep-2026  | [Apple]Antonio Melo Jr.             | * Updated Container Logging Configuration section to document the `th_config.enable_container_logs` per-project override (issue #1091).
+| 74          | 10-Sep-2026  | [Google]Andrey Khodyrev             | * Added 'For CNET Tests' section with wpa_supplicant volume mapping instructions for the SDK docker container.
+| 75          | 10-Sep-2026  | [Apple]Romulo Quidute               | * Added Repeat, Export, and Import a Test Run Execution sections to the CLI documentation.
+| 76          | 21-Sep-2026  | [Apple]Romulo Quidute               | * Added PICS Export, Rename, Delete, and Archive/Unarchive Test Run Execution sections to the CLI documentation.
+| 77          | 23-Sep-2026  | [Apple]Romulo Quidute               | * Updated OTBR docker image references in the Thread dataset generation section to match the new default (`openthread/otbr` digest-pinned image), replacing the obsolete `nrfconnect/otbr:9185bda`.
+| 78          | 28-Sep-2026  | [Apple]Romulo Quidute               | * Documented `project export`/`project import`, and added missing flag examples for `run-tests --no-streaming`, `test-run-execution` list filters (`--project-id`, `--skip`, `--limit`, `--json`), `available-tests --group-by-cluster`, `test-runner-status --json`, and the `--version` Backend/SDK breakdown.
+| 79          | 29-Sep-2026  | [Apple]Karsten Sperling             | * Added trouble shooting guidance for Wi-Fi Fixture interfaces.
+| 80          | 05-Oct-2026  | [Apple]Romulo Quidute               | * Added `th_config.sdk_container_apps_dir` documentation for mounting helper app binaries into the SDK container.
+| 81          | 19-Oct-2026  | [Apple]Antonio Melo Jr.             | * Clarified that the Test-Harness CLI is installed and updated by `auto-install.sh` and `auto-update.sh` (and not by `start.sh`), in the installation, update and CLI Quick-Start sections (issue #1154). +
                                                                      * Added the Project Configuration Reference section (field reference, mandatory fields, validation rules, and editing the project configuration from the UI and with `th-cli project edit`). Added `wifipaf-wifi` to the pairing modes list and fixed the `chip_use_paa_certs` field name (issue #1156).
-| 81          | 20-Oct-2026  | [Apple]Romulo Quidute               | * Updated the Python Test Logging Configuration section: real-time logging is the default (issue #1171). +
+| 82          | 20-Oct-2026  | [Apple]Romulo Quidute               | * Updated the Python Test Logging Configuration section: real-time logging is the default (issue #1171). +
                                                                      * Removed the `ENABLE_REALTIME_PYTHON_TEST_LOGS` and `ENABLE_CONTAINER_LOGS` environment variable fallbacks from the Python Test Logging Configuration and Container Logging Configuration sections; both are now configured only with `th_config` in the project configuration (issue #1178).
-| 82          | 05-Nov-2026  | [Apple]Romulo Quidute               | * Documented side loading of helper/base modules in the *custom* Python folder, including the rule that they shadow SDK modules of the same name.
-| 83          | 05-Nov-2026  | [Apple]Romulo Quidute               | * Documented that `th-cli rescan-tests` now reports the test cases added, modified and removed by the rescan, lists scripts that could not be parsed, and lists the files added, modified or removed in the custom folder.
-| 84          | 06-Nov-2026  | [Apple]Romulo Quidute               | * Added the Collecting Files for ATL Submission section, mapping the web UI download buttons to CLI commands, and documented the per-execution report (`test-run-execution --id <ID> --json`) (issue #1203). +
+| 83          | 05-Nov-2026  | [Apple]Romulo Quidute               | * Documented side loading of helper/base modules in the *custom* Python folder, including the rule that they shadow SDK modules of the same name.
+| 84          | 05-Nov-2026  | [Apple]Romulo Quidute               | * Documented that `th-cli rescan-tests` now reports the test cases added, modified and removed by the rescan, lists scripts that could not be parsed, and lists the files added, modified or removed in the custom folder.
+| 85          | 06-Nov-2026  | [Apple]Romulo Quidute               | * Added the Collecting Files for ATL Submission section, mapping the web UI download buttons to CLI commands, and documented the per-execution report (`test-run-execution --id <ID> --json`) (issue #1203). +
                                                                      * Corrected the `--grouped` log archive description and noted that `test-run-execution export` is not the report to submit to an ATL.
-| 85          | 10-Nov-2026  | [Apple]Romulo Quidute               | * Documented `th-cli project applicable-tests`, which lists the test cases that apply to a project based on its PICS configuration (issue #1206).
-| 86          | 16-Dec-2026  | [Apple]Antonio Melo Jr.             | * Added the Exchange Folder section: `th-exchange` in the TH install directory is mapped to `/var/th-exchange` in the SDK container, for passing files in and out of tests (issue#1227).
+| 86          | 10-Nov-2026  | [Apple]Romulo Quidute               | * Documented `th-cli project applicable-tests`, which lists the test cases that apply to a project based on its PICS configuration (issue #1206).
+| 87          | 17-Nov-2026  | [Apple]Romulo Quidute               | * Updated the `th_config` reference: `null` for `enable_realtime_python_test_logs` now enables real-time logs and `null` for `enable_container_logs` disables container logs, instead of deferring to environment variables.
+| 88          | 19-Nov-2026  | [CSA]Steven Green                   | * Added the *Host Avahi Not Using the Wi-Fi Fixture Interface* troubleshooting section, covering the Avahi `allow-interfaces` setting and how `auto-update.sh` removes it.
+| 89          | 20-Nov-2026  | [CSA]Steven Green                   | * Updated the symptoms and diagnosis of the *Host Avahi Not Using the Wi-Fi Fixture Interface* section: the DUT is not discovered and the test times out, which can be checked in the Avahi log with `journalctl`.
+| 90          | 03-Dec-2026  | [CSA]Steven Green                   | * Updated Test Harness links for v2.16+winter2026 release.
+| 91          | 03-Dec-2026  | [ST]Olivier Lorente                 | * Updated reference to NFC expansion board
+| 92          | 09-Dec-2026  | [CSA]Steven Green                   | * Update Matter REPL instructions
+| 93          | 16-Dec-2026  | [Apple]Antonio Melo Jr.             | * Added the Exchange Folder section: `th-exchange` in the TH install directory is mapped to `/var/th-exchange` in the SDK container, for passing files in and out of tests (issue#1227).
+| 94          | 16-Dec-2026  | [Apple]Antonio Melo Jr.             | * Updated the Test-Harness Links table for v2.17-beta1+spring2027 (Matter 1.8): added the Matter 1.8 row and completed the links and SDK commits of Matter 1.6, 1.6.1 and 1.7.
+| 95          | 17-Dec-2026  | [CSA]Steven Green                   | * Update of SDK version for v2.16+winter2026 release.
+| 96          | 29-Dec-2026  | [Apple]Romulo Quidute               | * Documented the test parameters API (`GET /api/v1/test_collections` returns the `parameters` of each test case) and the `th-cli available-tests --parameters` command, including `--show-example`.
+| 97          | 30-Dec-2026  | [Apple]Antonio Melo Jr.             | * Made `--project-id` mandatory for `th-cli run-tests`: removed the default *CLI Project Execution* project from the documentation and added `--project-id` to the `run-tests` examples.
 |===
 
 <<<
@@ -1161,9 +1172,9 @@ Perform the following procedure, regardless of the method used for setting up th
 <<<
 == *Bringing up the Matter Python REPL*
 
-The https://github.com/project-chip/connectedhomeip/blob/master/docs/guides/matter-repl.md[Matter Python REPL], also known as `chip-repl`, is a native IPython shell environment loaded with a Python-wrapped version of the C++ Matter stack to permit interacting as a controller to other Matter-compliant devices.
+The https://github.com/project-chip/connectedhomeip/blob/master/docs/development_controllers/matter-repl/matter-repl.md[Matter Python REPL], formerly known as `chip-repl`, is a native IPython shell environment loaded with a Python-wrapped version of the C++ Matter stack to permit interacting as a controller to other Matter-compliant devices.
 
-You can use the `chip-cert-bins` SDK image to run `chip-repl` on your Test Harness by follwing these instructions:
+You can use the `chip-cert-bins` SDK image to run `matter-repl` on your Test Harness by follwing these instructions:
 
 * Start container: +
 Remember to set `PATH_TO_PAA_ROOTS` and substitute `<SDK SHA RECOMMENDED>`
@@ -1171,14 +1182,9 @@ Remember to set `PATH_TO_PAA_ROOTS` and substitute `<SDK SHA RECOMMENDED>`
 |`docker run -v $PATH_TO_PAA_ROOTS:/paa_roots -v /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket -v /home/ubuntu/certification-tool/backend/test_collections/matter/sdk_tests/sdk_checkout/python_testing:/root/python_testing -v $(pwd):/launch_dir --privileged --network host -it connectedhomeip/chip-cert-bins:<SDK SHA RECOMMENDED>`
 |===
 
-* Activate python environment:
-|===
-|`source python_env/bin/activate`
-|===
-
 * Run matter-repl:
 |===
-|`python3 python_env/bin/matter-repl`
+|`python3 -c 'from matter.repl_main import main; main()' --trust-store /paa_roots`
 |===
 
 
@@ -1559,7 +1565,7 @@ To enable the NFC Commissioning tests, the following hardware and software compo
 | https://www.st.com/en/evaluation-tools/stm32wba65i-dk1.html[STM32WBA65I-DK1]
 | STMicroelectronics's STM32WBA65I Discovery Kit (mother board)
 
-| X-NUCLEO-NFC11B2
+| X-NUCLEO-NFC11A1-S
 | STMicroelectronics's NFC expansion board. +
 Note: This board is not yet available on the market. Please contact tania.guidet@st.com to obtain it.
 
@@ -2778,7 +2784,7 @@ Set `th_config.sdk_container_apps_dir` to a folder on the TH host to mount it re
 }
 ----
 
-With the binary at `/home/ubuntu/apps/chip-ota-provider-app`, pass `provider_app_path:/launch_dir/apps/chip-ota-provider-app`, for example `th-cli run-tests -t TC-SU-2.2 --config my-config.json -- --string-arg provider_app_path:/launch_dir/apps/chip-ota-provider-app`.
+With the binary at `/home/ubuntu/apps/chip-ota-provider-app`, pass `provider_app_path:/launch_dir/apps/chip-ota-provider-app`, for example `th-cli run-tests -t TC-SU-2.2 --project-id 5 --config my-config.json -- --string-arg provider_app_path:/launch_dir/apps/chip-ota-provider-app`.
 
 * The path is resolved on the Docker host, so the TH cannot check that it exists. Docker creates an empty folder if it does not, and the test then fails with `Invalid provider_app_path`. The mount is logged when the SDK container starts.
 * If `sdk_container_apps_dir` is `null` or not set, the TH falls back to the `SDK_CONTAINER_APPS_DIR` environment variable in `certification-tool/.env`. If neither is set, nothing is mounted.
@@ -2821,7 +2827,7 @@ When using the CLI, the prompt timeout can also be overridden for a single run w
 
 [source,shell]
 ----
-th-cli run-tests --tests-list TC-ACE-1.1 --prompt-timeout 300
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --prompt-timeout 300
 ----
 
 <<<
@@ -2895,11 +2901,11 @@ NOTE: It is advisable to run TH and `th-cli` on the same machine.
 th-cli available-tests
 ----
 
-. Run your first test:
+. Run your first test (use `th-cli project list` to find the project ID, or `th-cli project create --name <name>` to create a project):
 +
 [source,bash]
 ----
-th-cli run-tests --tests-list TC-ACE-1.1
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5
 ----
 
 . View test results:
@@ -3052,18 +3058,20 @@ run `th-cli abort-testing`, then try again.
 
 ==== Running Tests
 
+The `--project-id` option is required: every test run belongs to an existing project (see the warning below).
+
 **Basic test execution:**
 
 [source,bash]
 ----
 # Run single test
-th-cli run-tests --tests-list TC-ACE-1.1
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5
 
 # Run multiple tests
-th-cli run-tests --tests-list TC-ACE-1.1,TC-ACE-1.2,TC-DRLK-1.1
+th-cli run-tests --tests-list TC-ACE-1.1,TC-ACE-1.2,TC-DRLK-1.1 --project-id 5
 
 # Run with custom title
-th-cli run-tests --tests-list TC-ACE-1.1 --title "Door Lock Test Run"
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --title "Door Lock Test Run"
 ----
 
 **With configuration files:**
@@ -3071,24 +3079,21 @@ th-cli run-tests --tests-list TC-ACE-1.1 --title "Door Lock Test Run"
 [source,bash]
 ----
 # Use custom project configuration file
-th-cli run-tests --tests-list TC-ACE-1.1 --config my_config.json
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --config my_config.json
 
 # Use PICS configuration
-th-cli run-tests --tests-list TC-ACE-1.1 --pics-config-folder ./pics_files/
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --pics-config-folder ./pics_files/
 
 # Override the user-prompt timeout for this run only (seconds)
-th-cli run-tests --tests-list TC-ACE-1.1 --prompt-timeout 300
-
-# Assign to existing project
-th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --prompt-timeout 300
 
 # Disable the real-time web log viewer for this run
-th-cli run-tests --tests-list TC-ACE-1.1 --no-streaming
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --no-streaming
 ----
 
 `--no-streaming` disables the browser-based real-time log viewer (enabled by default, normally reachable at a URL printed at the start of the run); logs are still written to the local log file either way.
 
-WARNING: If the *project-id* is not specified, a default project called *CLI Project Execution* will be used (*or* created if not presented) for the test run. Please make sure to use the appropriate project-id if you want to assign the test run to a specific project. +
+WARNING: `--project-id` is mandatory. Earlier versions fell back to a default project called *CLI Project Execution* when it was omitted; that default no longer exists, and `th-cli run-tests` without `--project-id` now fails with `Missing option '--project-id'`. Scripts that relied on the default must be updated. The run also fails, before anything is created, if the project does not exist. +
 You can verify to the existing projects using the `th-cli project list` command, referred at <<project-management, Section 11.3.4, Project Management>>.
 
 NOTE: `--prompt-timeout` is execution-only — it overrides `th_config.prompt_timeout_seconds` (see <<user-prompt-timeout-configuration, User Prompt Timeout Configuration>>) for this run without persisting the change to the project's configuration.
@@ -3119,7 +3124,7 @@ The mapping file is a JSON object whose keys are TC IDs and whose values are `te
 th-cli run-tests --tests-list TC-ACE-1.3 --project-id 10 -m mapping_tc.json
 
 # Run multiple tests; only the entries present in the mapping file are applied
-th-cli run-tests --tests-list TC-ACE-1.1,TC-ACE-1.3,TC-MCORE-FS-1.3 -m mapping_tc.json
+th-cli run-tests --tests-list TC-ACE-1.1,TC-ACE-1.3,TC-MCORE-FS-1.3 --project-id 5 -m mapping_tc.json
 ----
 
 **Parameter priority (lowest → highest):**
@@ -3463,7 +3468,7 @@ The CLI now supports video verification tests for camera-enabled devices. When r
 [source,bash]
 ----
 # Run a camera test case
-th-cli run-tests --tests-list TC-WEBRTC-1.1
+th-cli run-tests --tests-list TC-WEBRTC-1.1 --project-id 5
 ----
 
 **During Test Execution:**
@@ -3506,11 +3511,11 @@ Disable colors if needed:
 
 [source,bash]
 ----
-th-cli run-tests --tests-list TC-ACE-1.1 --no-color
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --no-color
 
 # Or use environment variable
 export TH_CLI_NO_COLOR=1
-th-cli run-tests --tests-list TC-ACE-1.1
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5
 ----
 
 NOTE: `--no-color` is also available on `test-run-execution repeat` (see <<cli-repeat-execution, Repeat a Test Run Execution>>).
