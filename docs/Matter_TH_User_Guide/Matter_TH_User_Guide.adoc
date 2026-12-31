@@ -2905,7 +2905,7 @@ th-cli available-tests
 +
 [source,bash]
 ----
-th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5
+th-cli run-tests --tests-list TC-ACE-1.1 --project-id <id>
 ----
 
 . View test results:
@@ -3093,7 +3093,7 @@ th-cli run-tests --tests-list TC-ACE-1.1 --project-id 5 --no-streaming
 
 `--no-streaming` disables the browser-based real-time log viewer (enabled by default, normally reachable at a URL printed at the start of the run); logs are still written to the local log file either way.
 
-WARNING: `--project-id` is mandatory. Earlier versions fell back to a default project called *CLI Project Execution* when it was omitted; that default no longer exists, and `th-cli run-tests` without `--project-id` now fails with `Missing option '--project-id'`. Scripts that relied on the default must be updated. The run also fails, before anything is created, if the project does not exist. +
+WARNING: `--project-id` is mandatory. Earlier versions used a project called *CLI Project Execution* when it was omitted (selecting it, or creating it if it did not exist); `th-cli run-tests` no longer does either. An existing *CLI Project Execution* project and its test runs are not affected and remain available: pass its ID with `--project-id` to keep using it. `th-cli run-tests` without `--project-id` now fails with `Missing option '--project-id'`, so scripts that relied on the automatic selection must be updated. The run also fails, before anything is created, if the project does not exist. +
 You can verify to the existing projects using the `th-cli project list` command, referred at <<project-management, Section 11.3.4, Project Management>>.
 
 NOTE: `--prompt-timeout` is execution-only — it overrides `th_config.prompt_timeout_seconds` (see <<user-prompt-timeout-configuration, User Prompt Timeout Configuration>>) for this run without persisting the change to the project's configuration.
