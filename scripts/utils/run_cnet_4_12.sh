@@ -24,6 +24,8 @@
 #   DUT_SETUP_CODE        DUT setup passcode, e.g. 20202021
 #   THREAD1_DATASET_HEX   operational dataset (hex) of the FIRST Thread network, the one
 #                         served by the EXTERNAL border router; the DUT is commissioned there
+#   PROJECT_ID            ID of the TH project the run belongs to, e.g. 1
+#                         (list the projects with `th-cli project list`)
 # Optional environment:
 #   THREAD2_DATASET_HEX   dataset (hex) to load on the TH's own OTBR as the SECOND network.
 #                         If unset, a new random dataset is generated on every run.
@@ -66,11 +68,13 @@ info() { echo "==> $*"; }
 : "${DUT_DISCRIMINATOR:?set DUT_DISCRIMINATOR}"
 : "${DUT_SETUP_CODE:?set DUT_SETUP_CODE}"
 : "${THREAD1_DATASET_HEX:?set THREAD1_DATASET_HEX}"
+: "${PROJECT_ID:?set PROJECT_ID (see th-cli project list)}"
 
 # Decimal passcode / discriminator only: they end up in a JSON file.
 [[ "$DUT_DISCRIMINATOR" =~ ^[0-9]+$ ]] || die "DUT_DISCRIMINATOR must be decimal"
 [[ "$DUT_SETUP_CODE" =~ ^[0-9]+$ ]] || die "DUT_SETUP_CODE must be decimal"
 [[ "$THREAD1_DATASET_HEX" =~ ^[0-9a-fA-F]+$ ]] || die "THREAD1_DATASET_HEX must be hex"
+[[ "$PROJECT_ID" =~ ^[0-9]+$ ]] || die "PROJECT_ID must be a project ID (decimal)"
 if [[ -n "${THREAD2_DATASET_HEX:-}" ]]; then
     [[ "$THREAD2_DATASET_HEX" =~ ^[0-9a-fA-F]+$ ]] || die "THREAD2_DATASET_HEX must be hex"
 fi
@@ -234,7 +238,7 @@ with open(sys.argv[1], "w") as f:
 PY
 fi
 
-[[ $PREPARE_ONLY -eq 0 ]] || { info "Prepared. Run: th-cli run-tests --tests-list TC_CNET_4_12 --config $CONFIG_FILE"; exit 0; }
+[[ $PREPARE_ONLY -eq 0 ]] || { info "Prepared. Run: th-cli run-tests --tests-list TC_CNET_4_12 --project-id $PROJECT_ID --config $CONFIG_FILE"; exit 0; }
 
 # ---------------------------------------------------------------- run
 cat << 'MSG'
@@ -247,8 +251,8 @@ th-cli will ask two questions, read them before answering:
   "Make sure the DUT is in Commissioning Mode"                    -> 1 (DONE)
 MSG
 if [[ $DRY_RUN -eq 1 ]]; then
-    echo "[dry-run] th-cli run-tests --tests-list TC_CNET_4_12 --config $CONFIG_FILE --title \"TC-CNET-4.12 run\""
+    echo "[dry-run] th-cli run-tests --tests-list TC_CNET_4_12 --project-id $PROJECT_ID --config $CONFIG_FILE --title \"TC-CNET-4.12 run\""
     exit 0
 fi
 read -r -p "Press Enter to start the test (Ctrl-C to abort)... " _
-exec th-cli run-tests --tests-list TC_CNET_4_12 --config "$CONFIG_FILE" --title "TC-CNET-4.12 run"
+exec th-cli run-tests --tests-list TC_CNET_4_12 --project-id "$PROJECT_ID" --config "$CONFIG_FILE" --title "TC-CNET-4.12 run"

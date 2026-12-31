@@ -421,8 +421,10 @@ def step_smoke_test(s: dict) -> None:
         git clone --recurse-submodules -b '{th}' https://github.com/{TH_REPO}.git
         cd certification-tool && ./scripts/ubuntu/auto-install.sh   # per the user guide
         th-cli test-runner-status
+        # run-tests needs a project and a fresh install has none: create one and keep its ID
+        PROJECT_ID=$(TH_CLI_NO_COLOR=1 th-cli project create --name release-smoke-test | sed -nE 's/.*created with ID ([0-9]+).*/\\1/p')
         ~/apps/chip-all-clusters-app --discriminator 3840 --passcode 20202021 --KVS /tmp/kvs &
-        th-cli run-tests -t TC-DD-1.1
+        th-cli run-tests -t TC-DD-1.1 --project-id "$PROJECT_ID"
         rm /tmp/kvs
         """
     )
